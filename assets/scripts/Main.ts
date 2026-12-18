@@ -72,7 +72,7 @@ export class Main extends Component {
     private chengnanStage!: Node;
     private townStageUI!: TownStageUI;
 
-    private blockTabs: Array<{ setStyle: (s: BtnStyle, disabled?: boolean, keepClickable?: boolean) => void; label: Label }> = [];
+    private blockTabs: Array<{ node: Node; sprite: Sprite; label: Label; setActiveState: (active: boolean, unlocked: boolean) => void }> = [];
     private dryPlotCards: PlotCard[] = [];
     private paddyPlotCards: PlotCard[] = [];
     private strollerRow!: Node;
@@ -185,71 +185,75 @@ export class Main extends Component {
         // 1. Illustrated Weather-Reactive Ghibli Valley Background
         this.valleyBg = new ValleyBackground(root, visW, visH);
 
-        // 2. Single-Row Airy Wooden Top HUD (leaves top-right clear for WeChat capsule & sky breathing!)
-        const hudY = topY - 40;
-        const topHud = makeNode('TopHUD', 704, 72, root);
+        // 2. Airy Ghibli Top HUD (overlapping Lv medallion + tucked coin capsule + day tag + 4 round wood buttons)
+        const hudY = topY - 46;
+        const topHud = makeNode('TopHUD', 704, 88, root);
         topHud.setPosition(0, hudY, 0);
 
-        // Left: Wooden Level Medallion + XP bar
-        const lvBadge = makeNode('LvBadge', 68, 68, topHud);
-        lvBadge.setPosition(-312, 0, 0);
-        applyPanelSprite(lvBadge, UIArt.BADGE_LEVEL, false);
-        this.lvLbl = makeLabel(lvBadge, 'Lv.1', 16, '#FFFDF5', 56, 26, HorizontalTextAlignment.CENTER, false, '#462A15', 1.8);
-        this.lvLbl.node.setPosition(0, 6, 0);
-        this.xpBar = makeProgressBar(lvBadge, 44, 6, '#8CD95B', '#3A2110');
-        this.xpBar.root.setPosition(0, -14, 0);
-
-        // Next to Level: Carved Wood Coin Capsule
-        this.goldPillNode = makeNode('GoldPill', 148, 38, topHud);
-        this.goldPillNode.setPosition(-202, 12, 0);
+        // Coin Capsule tucked snugly behind LvBadge on the left
+        this.goldPillNode = makeNode('GoldPill', 168, 42, topHud);
+        this.goldPillNode.setPosition(-212, 14, 0);
         applyPanelSprite(this.goldPillNode, UIArt.HUD_CAPSULE, true);
-        const coinIc = makeNode('Coin', 24, 24, this.goldPillNode);
-        coinIc.setPosition(-52, 0, 0);
+        const coinIc = makeNode('Coin', 26, 26, this.goldPillNode);
+        coinIc.setPosition(-44, 0, 0);
         loadSprite(coinIc.addComponent(Sprite), 'textures/svg/ui_coin');
-        this.goldLbl = makeLabel(this.goldPillNode, '120', 16, '#FFFDF5', 96, 26, HorizontalTextAlignment.RIGHT, false, '#462A15', 1.6);
-        this.goldLbl.node.setPosition(16, 1, 0);
+        this.goldLbl = makeLabel(this.goldPillNode, '120', 18, '#FFFDF5', 100, 28, HorizontalTextAlignment.RIGHT, false, '#462A15', 1.8);
+        this.goldLbl.node.setPosition(24, 1, 0);
 
-        // Under Coin Capsule: Compact Day & Weather Tag
+        // Day & Weather Parchment Tag snugly tucked under Coin Capsule
         const dwNode = makeNode('DayWeather', 146, 26, topHud);
-        dwNode.setPosition(-202, -21, 0);
+        dwNode.setPosition(-208, -16, 0);
         applyPanelSprite(dwNode, UIArt.CARD_PARCHMENT, true);
-        this.dayWeatherLbl = makeLabel(dwNode, '第1天 · 晴', 12, UITheme.COL_WOOD_DARK, 136, 22, HorizontalTextAlignment.CENTER);
+        this.dayWeatherLbl = makeLabel(dwNode, '第1天 晴', 12, UITheme.COL_WOOD_DARK, 136, 22, HorizontalTextAlignment.CENTER);
 
-        // Center-Right Round Wooden Control Buttons (staying clear of right-side WeChat capsule)
-        this.speedBtn = makeRoundWoodButton(topHud, 42, '1×', 13, () => {
+        // Wooden Level Medallion overlapping left edge of GoldPill
+        const lvBadge = makeNode('LvBadge', 84, 84, topHud);
+        lvBadge.setPosition(-304, 0, 0);
+        applyPanelSprite(lvBadge, UIArt.BADGE_LEVEL, false);
+        this.lvLbl = makeLabel(lvBadge, 'Lv.1', 18, '#FFFDF5', 66, 28, HorizontalTextAlignment.CENTER, false, '#462A15', 1.9);
+        this.lvLbl.node.setPosition(0, 7, 0);
+        this.xpBar = makeProgressBar(lvBadge, 50, 6, '#8CD95B', '#3A2110');
+        this.xpBar.root.setPosition(0, -15, 0);
+
+        // Center-Right Round Wooden Control Buttons (keeping right side open for WeChat capsule)
+        this.speedBtn = makeRoundWoodButton(topHud, 44, '1×', 14, () => {
             AudioManager.playClick();
             const cur = GameState.S.settings.speed;
             GameState.S.settings.speed = cur === 1 ? 2 : (cur === 2 ? 3 : 1);
             GameState.saveSoon();
             this.refreshTopLive();
         });
-        this.speedBtn.node.setPosition(-96, 8, 0);
+        this.speedBtn.node.setPosition(-82, 12, 0);
 
-        this.soundBtn = makeRoundWoodButton(topHud, 42, '🔊', 15, () => this.toggleSound());
-        this.soundBtn.node.setPosition(-46, 8, 0);
+        this.soundBtn = makeRoundWoodButton(topHud, 44, '🔊', 16, () => this.toggleSound());
+        this.soundBtn.node.setPosition(-30, 12, 0);
 
-        this.bgmBtn = makeRoundWoodButton(topHud, 42, '🎵', 15, () => this.toggleBgm());
-        this.bgmBtn.node.setPosition(4, 8, 0);
+        this.bgmBtn = makeRoundWoodButton(topHud, 44, '🎵', 16, () => this.toggleBgm());
+        this.bgmBtn.node.setPosition(22, 12, 0);
 
-        const menuBtn = makeRoundWoodButton(topHud, 42, '☰', 17, () => {
+        const menuBtn = makeRoundWoodButton(topHud, 44, '☰', 18, () => {
             AudioManager.playClick();
             this.showMenuModal();
         });
-        menuBtn.node.setPosition(54, 8, 0);
+        menuBtn.node.setPosition(74, 12, 0);
 
-        // 3. Upper-Left Hanging Wooden Map Signboards (leaves center/right sky & pavilion completely open!)
-        const mapSignRoot = makeNode('MapSignboards', 148, 134, root);
-        mapSignRoot.setPosition(-276, topY - 148, 0);
-        const ropeG = makeNode('Ropes', 148, 134, mapSignRoot);
-        drawBox(ropeG, 4, 118, '#6E4728', '#462A15', 2, 0.8);
-        ropeG.setPosition(-44, 6, 0);
-        const ropeG2 = makeNode('Ropes2', 148, 134, mapSignRoot);
-        drawBox(ropeG2, 4, 118, '#6E4728', '#462A15', 2, 0.8);
-        ropeG2.setPosition(44, 6, 0);
+        // 3. Upper-Left Leafy Branch + Hanging Wooden Map Signboards
+        const mapSignRoot = makeNode('MapSignboards', 186, 166, root);
+        mapSignRoot.setPosition(-274, topY - 180, 0);
+        const branch = makeNode('BranchHanger', 186, 46, mapSignRoot);
+        branch.setPosition(10, 72, 0);
+        applyPanelSprite(branch, UIArt.BRANCH_HANGER, false);
+
+        const ropeG = makeNode('Ropes', 4, 126, mapSignRoot);
+        drawBox(ropeG, 4, 126, '#6E4728', '#462A15', 2, 0.8);
+        ropeG.setPosition(-42, 4, 0);
+        const ropeG2 = makeNode('Ropes2', 4, 126, mapSignRoot);
+        drawBox(ropeG2, 4, 126, '#6E4728', '#462A15', 2, 0.8);
+        ropeG2.setPosition(42, 4, 0);
 
         GameData.MAPS.forEach((mp, idx) => {
-            const signNode = makeNode(`MapSign_${mp.id}`, 142, 36, mapSignRoot);
-            signNode.setPosition(0, 42 - idx * 42, 0);
+            const signNode = makeNode(`MapSign_${mp.id}`, 142, 38, mapSignRoot);
+            signNode.setPosition(0, 40 - idx * 44, 0);
             const sp = signNode.addComponent(Sprite);
             sp.sizeMode = Sprite.SizeMode.CUSTOM;
             sp.type = Sprite.Type.SLICED;
@@ -272,16 +276,16 @@ export class Main extends Component {
             this.mapBtns.set(mp.id, { node: signNode, sprite: sp, label: lbl, setActiveState });
         });
 
-        // 4. Bottom Controls Layout (Unified Carved Wood Dock + Seed Tray & Floating 3 Orbs!)
-        const navH = 84;
-        const navY = botY + navH / 2 + 2;
-        const controlsY = navY + navH / 2 + 54; // Center of SeedTray + Floating Orbs row (height ~96)
+        // 4. Bottom Controls Layout (Sculpted Wood Dock + Twig Seed Tray & Staggered 3 Orbs)
+        const navH = 104;
+        const navY = botY + navH / 2;
+        const controlsY = navY + navH / 2 + 64;
 
         // Stage safe vertical bounds (guarantees zero overlap on 9:16, 9:19.5, and short 3:4 screens!)
-        const stageTop = topY - 84;
-        const stageBot = controlsY + 54;
+        const stageTop = topY - 90;
+        const stageBot = controlsY + 58;
         const stageW = 704;
-        const stageH = Math.max(460, stageTop - stageBot);
+        const stageH = Math.max(440, stageTop - stageBot);
         const stageCenterY = (stageTop + stageBot) / 2;
 
         const stageRoot = makeNode('StageRoot', stageW, stageH, root);
@@ -291,31 +295,32 @@ export class Main extends Component {
         this.townStageUI = new TownStageUI(stageRoot, stageW - 8, stageH - 8);
         this.buildChengnanStage(stageRoot, stageW, stageH);
 
-        // Bottom Controls Row: Left Parchment Seed Tray + Right 3 Floating Tactile Orbs
-        this.bottomControlsRow = makeNode('BottomControlsRow', 704, 102, root);
+        // Bottom Controls Row: Left Rope-Tied Twig Seed Tray + Right Staggered Triangle Orbs
+        this.bottomControlsRow = makeNode('BottomControlsRow', 704, 132, root);
         this.bottomControlsRow.setPosition(0, controlsY, 0);
 
-        this.hotbarPanel = makeNode('SeedTray', 456, 86, this.bottomControlsRow);
-        this.hotbarPanel.setPosition(-122, -4, 0);
-        applyPanelSprite(this.hotbarPanel, UIArt.SEED_TRAY, true);
-        this.hotbarRow = makeNode('HotbarRow', 432, 72, this.hotbarPanel);
+        this.hotbarPanel = makeNode('SeedTray', 474, 118, this.bottomControlsRow);
+        this.hotbarPanel.setPosition(-116, -4, 0);
+        applyPanelSprite(this.hotbarPanel, UIArt.SEED_TRAY, false);
+        this.hotbarRow = makeNode('HotbarRow', 394, 86, this.hotbarPanel);
+        this.hotbarRow.setPosition(0, -2, 0);
         const hl = this.hotbarRow.addComponent(Layout);
         hl.type = Layout.Type.HORIZONTAL;
-        hl.spacingX = 4;
-        hl.paddingLeft = 8;
+        hl.spacingX = 2;
+        hl.paddingLeft = 0;
         hl.resizeMode = Layout.ResizeMode.NONE;
 
-        this.orbCluster = makeNode('OrbCluster', 236, 104, this.bottomControlsRow);
-        this.orbCluster.setPosition(232, 2, 0);
+        this.orbCluster = makeNode('OrbCluster', 228, 146, this.bottomControlsRow);
+        this.orbCluster.setPosition(234, 6, 0);
 
-        this.waterAllBtn = makeOrbButton(this.orbCluster, 74, UIArt.ORB_WATER, '浇水', '#1B445E', () => this.onWaterAllPressed());
-        this.waterAllBtn.node.setPosition(-72, 2, 0);
+        this.waterAllBtn = makeOrbButton(this.orbCluster, 86, UIArt.ORB_WATER, '', '#1B445E', () => this.onWaterAllPressed());
+        this.waterAllBtn.node.setPosition(-14, 34, 0);
 
-        this.fertAllBtn = makeOrbButton(this.orbCluster, 74, UIArt.ORB_FERT, '施肥', '#244C1E', () => GameState.fertilizeAll());
-        this.fertAllBtn.node.setPosition(2, 2, 0);
+        this.fertAllBtn = makeOrbButton(this.orbCluster, 76, UIArt.ORB_FERT, '', '#244C1E', () => GameState.fertilizeAll());
+        this.fertAllBtn.node.setPosition(-50, -26, 0);
 
-        this.harvestAllBtn = makeOrbButton(this.orbCluster, 82, UIArt.ORB_HARVEST, '收获', '#6E3C0C', () => this.onHarvestAllPressed());
-        this.harvestAllBtn.node.setPosition(78, 4, 0);
+        this.harvestAllBtn = makeOrbButton(this.orbCluster, 98, UIArt.ORB_HARVEST, '', '#6E3C0C', () => this.onHarvestAllPressed());
+        this.harvestAllBtn.node.setPosition(48, -16, 0);
 
         // 5. Unified Carved Wood Bottom Dock + Slide-up Field-Journal Drawer
         const drawerH = Math.min(760, Math.round(visH * 0.62));
@@ -354,22 +359,32 @@ export class Main extends Component {
     private buildDrylandStage(parent: Node, w: number, h: number): void {
         this.drylandStage = makeNode('DrylandStage', w, h, parent);
 
-        // Generous Ghibli sky & cloud breathing room at top (~26% of stage height, adapting cleanly on shorter viewports)
-        const skyBreathing = Math.min(240, Math.max(96, Math.floor(h * 0.27)));
-        const blockRowH = 36;
-        const strollerH = 54;
-        const gapX = 14;
-        const gapY = 10;
+        // Generous Ghibli sky, clouds, terraced hills & pavilion breathing room (~30% of stage height)
+        const skyBreathing = Math.min(278, Math.max(106, Math.floor(h * 0.30)));
+        const blockRowH = 40;
+        const strollerH = 48;
+        const gapX = 8;
+        const gapY = 6;
 
-        // Single-Row 6-Block Wooden Pegs (1区~6区) — replaces the clunky 2-row 80px v1 bar!
-        const pegW = 104;
+        // Compact Centered Wooden 1区~6区 Tabs
+        const pegW = 84;
         const pegGap = 8;
         const totalPegW = GameData.BLOCK_COUNT * pegW + (GameData.BLOCK_COUNT - 1) * pegGap;
         const pegStartX = -totalPegW / 2 + pegW / 2;
         const pegY = h / 2 - skyBreathing - blockRowH / 2;
 
         for (let bi = 0; bi < GameData.BLOCK_COUNT; bi++) {
-            const btn = makeButton(this.drylandStage, pegW, 34, `${bi + 1}区`, 'ghost', 13, () => {
+            const tabNode = makeNode(`BlockTab_${bi + 1}`, pegW, 40, this.drylandStage);
+            tabNode.setPosition(pegStartX + bi * (pegW + pegGap), pegY, 0);
+            const sp = tabNode.addComponent(Sprite);
+            sp.sizeMode = Sprite.SizeMode.CUSTOM;
+            sp.type = Sprite.Type.SLICED;
+            const lbl = makeLabel(tabNode, `${bi + 1}区`, 15, UITheme.COL_WOOD_DARK, pegW - 10, 26, HorizontalTextAlignment.CENTER);
+            lbl.node.setPosition(0, 1, 0);
+            const btn = tabNode.addComponent(Button);
+            btn.transition = Button.Transition.SCALE;
+            btn.zoomScale = 0.94;
+            tabNode.on(Button.EventType.CLICK, () => {
                 AudioManager.playClick();
                 if (!GameState.S.blocks[bi].unlocked) {
                     GameState.unlockBlock(bi);
@@ -377,15 +392,19 @@ export class Main extends Component {
                     GameState.setActiveBlock(bi);
                 }
             });
-            btn.node.setPosition(pegStartX + bi * (pegW + pegGap), pegY, 0);
-            this.blockTabs.push(btn);
+            const setActiveState = (active: boolean, unlocked: boolean) => {
+                loadSprite(sp, active ? UIArt.TAB_BLOCK_ACTIVE : UIArt.TAB_BLOCK_WOOD, true);
+                sp.color = unlocked || active ? new Color(255, 255, 255, 255) : hexColor('#D9CEBC', 235);
+                lbl.color = hexColor(active ? '#5A3212' : '#FFFDF5');
+            };
+            this.blockTabs.push({ node: tabNode, sprite: sp, label: lbl, setActiveState });
         }
 
-        // 3 cols x 4 rows plot grid nestled cleanly above StrollerRow (zero overlap on any screen!)
-        const plotW = 208;
-        const availH = Math.max(260, h - skyBreathing - blockRowH - strollerH - 22);
-        const plotH = Math.min(132, Math.max(62, Math.floor((availH - gapY * 3) / 4)));
-        const gridTopY = pegY - blockRowH / 2 - 10 - plotH / 2;
+        // 3 cols x 4 rows 3/4 perspective wooden raised beds
+        const plotW = 216;
+        const availH = Math.max(260, h - skyBreathing - blockRowH - strollerH - 18);
+        const plotH = Math.min(136, Math.max(62, Math.floor((availH - gapY * 3) / 4)));
+        const gridTopY = pegY - blockRowH / 2 - 8 - plotH / 2;
 
         for (let i = 0; i < GameData.PLOTS_PER_BLOCK; i++) {
             const col = i % 3;
@@ -552,14 +571,14 @@ export class Main extends Component {
         const activeBi = GameState.S.active_block;
         for (let bi = 0; bi < GameData.BLOCK_COUNT; bi++) {
             const info = GameState.getBlockInfo(bi);
-            const btn = this.blockTabs[bi];
+            const tab = this.blockTabs[bi];
             if (!info.unlocked) {
-                btn.label.string = `🔒${bi + 1}区`;
-                btn.setStyle('ghost', false);
+                tab.label.string = `${bi + 1}区🔒`;
+                tab.setActiveState(false, false);
             } else {
                 const readyMark = info.ready > 0 ? `★${info.ready}` : '';
-                btn.label.string = `${bi + 1}区${readyMark}`;
-                btn.setStyle(bi === activeBi ? 'prime' : 'ghost', false);
+                tab.label.string = `${bi + 1}区${readyMark}`;
+                tab.setActiveState(bi === activeBi, true);
             }
         }
     }
@@ -611,20 +630,20 @@ export class Main extends Component {
         this.fertAllBtn.node.active = showFert;
         this.harvestAllBtn.node.active = true;
         if (showWater && showFert) {
-            this.waterAllBtn.node.setPosition(-72, 2, 0);
-            this.fertAllBtn.node.setPosition(2, 2, 0);
-            this.harvestAllBtn.node.setPosition(78, 4, 0);
+            this.waterAllBtn.node.setPosition(-18, 34, 0);
+            this.fertAllBtn.node.setPosition(-54, -26, 0);
+            this.harvestAllBtn.node.setPosition(48, -16, 0);
         } else if (showWater) {
-            this.waterAllBtn.node.setPosition(-20, 2, 0);
-            this.harvestAllBtn.node.setPosition(66, 4, 0);
+            this.waterAllBtn.node.setPosition(-22, 26, 0);
+            this.harvestAllBtn.node.setPosition(48, -16, 0);
         } else {
-            this.harvestAllBtn.node.setPosition(46, 4, 0);
+            this.harvestAllBtn.node.setPosition(38, -12, 0);
         }
 
         const crops = GameData.getCropsByTerrain(reg === 'chengnan' ? 'water' : 'dryland');
         const selKey: 'sel' | 'sel_water' = reg === 'chengnan' ? 'sel_water' : 'sel';
         const curSel = GameState.S[selKey];
-        const slotW = reg === 'chengnan' ? 102 : 66;
+        const slotW = reg === 'chengnan' ? 96 : 64;
 
         crops.forEach((c) => {
             const unlk = GameState.S.level >= c.unlock;
@@ -633,19 +652,19 @@ export class Main extends Component {
 
             const item = makeNode(`Seed_${c.id}`, slotW, 68, this.hotbarRow);
 
-            const circle = makeNode('Circle', 48, 48, item);
+            const circle = makeNode('Circle', 44, 44, item);
             circle.setPosition(0, 8, 0);
             applyPanelSprite(circle, UIArt.ICON_SLOT, false, isSel ? '#FFE6A8' : (unlk ? '#FFFFFF' : '#CFC6B8'));
 
-            const ic = makeNode('Ic', 34, 34, circle);
+            const ic = makeNode('Ic', 30, 30, circle);
             const sp = ic.addComponent(Sprite);
             loadSprite(sp, GameData.cropIconRes(c.id, 2), false);
             if (!unlk) sp.color = hexColor('#8F877A', 170);
 
             if (isSel) {
-                const ring = makeNode('SelRing', 52, 52, item);
+                const ring = makeNode('SelRing', 48, 48, item);
                 ring.setPosition(0, 8, 0);
-                drawBox(ring, 52, 52, '#00000000', UITheme.COL_PERSIM, 26, 2.5);
+                drawBox(ring, 48, 48, '#00000000', UITheme.COL_PERSIM, 24, 2.5);
             }
 
             const cntBadge = makeNode('Cnt', 32, 16, item);

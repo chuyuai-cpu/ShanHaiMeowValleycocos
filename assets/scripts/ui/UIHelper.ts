@@ -72,6 +72,15 @@ export const UIArt = {
     TAB_QUEST: 'textures/ui_ghibli/tab_quest',
     PORTRAIT_CHEN: 'textures/ui_ghibli/portrait_chen_qianqian',
     PORTRAIT_QINGHE: 'textures/ui_ghibli/portrait_qinghe',
+    PLOT_BED_DRY: 'textures/ui_ghibli/plot_bed_dry',
+    PLOT_BED_WET: 'textures/ui_ghibli/plot_bed_wet',
+    PLOT_BED_LOCKED: 'textures/ui_ghibli/plot_bed_locked',
+    NAV_DOCK_FULL: 'textures/ui_ghibli/nav_dock_full',
+    NAV_CARD_PARCHMENT: 'textures/ui_ghibli/nav_card_parchment',
+    BRANCH_HANGER: 'textures/ui_ghibli/branch_hanger',
+    ICON_PADLOCK: 'textures/ui_ghibli/icon_padlock',
+    TAB_BLOCK_ACTIVE: 'textures/ui_ghibli/tab_block_active',
+    TAB_BLOCK_WOOD: 'textures/ui_ghibli/tab_block_wood',
 };
 
 export type BtnStyle = 'prime' | 'leaf' | 'water' | 'ghost' | 'danger';
@@ -297,12 +306,14 @@ export function makeOrbButton(
     outlineHex: string,
     onClick?: () => void
 ): { node: Node; btn: Button; label: Label } {
-    const node = makeNode('OrbBtn', size, size + 10, parent);
+    const hasText = text.length > 0;
+    const node = makeNode('OrbBtn', size, hasText ? size + 10 : size, parent);
     const orbNode = makeNode('Orb', size, size, node);
-    orbNode.setPosition(0, 4, 0);
+    orbNode.setPosition(0, hasText ? 4 : 0, 0);
     applyPanelSprite(orbNode, orbRes, false);
     const label = makeLabel(node, text, 14, '#FFFDF7', size + 10, 22, HorizontalTextAlignment.CENTER, false, outlineHex, 2.0);
     label.node.setPosition(0, -size / 2 + 8, 0);
+    label.node.active = hasText;
     const btn = node.addComponent(Button);
     btn.transition = Button.Transition.SCALE;
     btn.zoomScale = 0.92;

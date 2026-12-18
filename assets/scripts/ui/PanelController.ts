@@ -31,8 +31,6 @@ interface DockTabItem {
     node: Node;
     activeBg: Node;
     dot: Node;
-    label: Label;
-    icon: Node;
 }
 
 export class PanelController {
@@ -48,37 +46,28 @@ export class PanelController {
     private _open = false;
 
     constructor(parent: Node, visW: number, visH: number, navY: number, drawerH = 740) {
-        const navW = 712;
-        const navH = 84;
+        const navW = 720;
+        const navH = 104;
         this.navRoot = makeNode('BottomNav', navW, navH, parent);
         this.navRoot.setPosition(0, navY, 0);
-        applyPanelSprite(this.navRoot, UIArt.DOCK_BAR, true);
+        applyPanelSprite(this.navRoot, UIArt.NAV_DOCK_FULL, false);
 
-        const tabRow = makeNode('TabRow', navW - 24, navH - 8, this.navRoot);
-        const tl = tabRow.addComponent(Layout);
-        tl.type = Layout.Type.HORIZONTAL;
-        tl.spacingX = 6;
-        tl.resizeMode = Layout.ResizeMode.NONE;
+        // 5 interactive arched-parchment hitboxes aligned 1:1 with nav_dock_full.png
+        const btnW = 128;
+        const startX = -256;
+        const stepX = 128;
+        GameData.TABS.forEach((t, idx) => {
+            const tabNode = makeNode(`Tab_${t.id}`, btnW, navH, this.navRoot);
+            tabNode.setPosition(startX + idx * stepX, 0, 0);
 
-        const btnW = Math.floor((navW - 56) / GameData.TABS.length);
-        for (const t of GameData.TABS) {
-            const tabNode = makeNode(`Tab_${t.id}`, btnW, 74, tabRow);
-
-            const activeBg = makeNode('ActiveBg', btnW, 78, tabNode);
-            activeBg.setPosition(0, 4, 0);
-            applyPanelSprite(activeBg, UIArt.DOCK_ACTIVE, true);
+            const activeBg = makeNode('ActiveGlow', 110, 82, tabNode);
+            activeBg.setPosition(0, -4, 0);
+            drawBox(activeBg, 110, 82, '#FFF2C028', '#F2BA4E', 16, 3);
             activeBg.active = false;
 
-            const icon = makeNode('Icon', 46, 46, tabNode);
-            icon.setPosition(0, 11, 0);
-            applyPanelSprite(icon, TAB_ICONS[t.id] || UIArt.TAB_MARKET, false);
-
-            const label = makeLabel(tabNode, t.n, 14, '#FFFDF5', btnW - 6, 22, HorizontalTextAlignment.CENTER, false, '#462A15', 1.6);
-            label.node.setPosition(0, -24, 0);
-
-            const dot = makeNode('Dot', 12, 12, tabNode);
-            dot.setPosition(btnW / 2 - 18, 24, 0);
-            drawBox(dot, 12, 12, '#E04B3A', '#FFF8E2', 6, 1.5);
+            const dot = makeNode('Dot', 14, 14, tabNode);
+            dot.setPosition(38, 30, 0);
+            drawBox(dot, 14, 14, '#E04B3A', '#FFF8E2', 7, 1.8);
             dot.active = false;
 
             const btn = tabNode.addComponent(Button);
@@ -96,8 +85,8 @@ export class PanelController {
                 }
             });
 
-            this.tabItems.set(t.id, { node: tabNode, activeBg, dot, label, icon });
-        }
+            this.tabItems.set(t.id, { node: tabNode, activeBg, dot });
+        });
 
         // Bottom Drawer Overlay (created before BottomNav z-order so BottomNav glows clearly above dimmer)
         this.drawerRoot = makeNode('DrawerOverlay', visW, visH, parent);
@@ -111,7 +100,7 @@ export class PanelController {
 
         const dw = 696;
         this.drawerCard = makeNode('DrawerCard', dw, drawerH, this.drawerRoot);
-        this.drawerCard.setPosition(0, navY + navH / 2 + drawerH / 2 + 4, 0);
+        this.drawerCard.setPosition(0, navY + navH / 2 + drawerH / 2 + 2, 0);
         addBlocker(this.drawerCard);
         applyPanelSprite(this.drawerCard, UIArt.PANEL_WOOD, true);
 
@@ -164,10 +153,6 @@ export class PanelController {
             const isSel = this._open && t.id === curTab;
             item.activeBg.active = isSel;
             item.dot.active = !!GameState.S.newTab[t.id];
-            item.icon.setPosition(0, isSel ? 15 : 11, 0);
-            item.label.color = hexColor(isSel ? '#462A15' : '#FFFDF5');
-            const ol = item.label.node.getComponent('cc.LabelOutline') as any;
-            if (ol) ol.enabled = !isSel;
         }
     }
 
