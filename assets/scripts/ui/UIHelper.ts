@@ -112,6 +112,7 @@ export const UIArt = {
     TOWN_FRAME_SOIL: 'textures/ui_linggu/town_frame_soil',
     TOWN_FRAME_PARTNER: 'textures/ui_linggu/town_frame_partner',
     TOWN_FRAME_SHOP: 'textures/ui_linggu/town_frame_shop',
+    TOWN_FRAME_NPC: 'textures/ui_linggu/town_frame_npc',
     PORTRAIT_CHEN_V2: 'textures/ui_linggu/portrait_chen_v2',
     PORTRAIT_QINGHE_V2: 'textures/ui_linggu/portrait_qinghe_v2',
     SHOP_BAICAO_V2: 'textures/ui_linggu/shop_baicao_v2',

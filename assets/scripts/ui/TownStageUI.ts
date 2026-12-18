@@ -552,33 +552,28 @@ export class TownStageUI {
         const listTotalH = npcs.length * rowH + Math.max(0, npcs.length - 1) * gap;
         const frameH = padTop + listTotalH + padBot;
 
-        // Reuse 9-sliced hand-drawn wooden+parchment frame matching ShopGroupFrame
+        // Dedicated 9-sliced hand-drawn wooden+parchment frame with blank carved plaque matching ShopGroupFrame 1:1
         const frame = makeNode('NpcGroupFrame', cw, frameH, this.content);
-        const frameSp = applyPanelSprite(frame, UIArt.TOWN_FRAME_SHOP, true);
+        const frameSp = applyPanelSprite(frame, UIArt.TOWN_FRAME_NPC, true);
         frameSp.trim = false;
 
-        // Overlay carved plaque title covering baked-in "【灵谷镇商铺】" header cleanly
-        const plaqueW = 248;
-        const plaqueH = 44;
-        const plaque = makeNode('NpcTitlePlaque', plaqueW, plaqueH, frame);
-        plaque.setPosition(0, frameH / 2 - 26, 0);
-        drawBox(plaque, plaqueW, plaqueH, '#7A5230', '#4A2B12', 18, 2.2, 1);
-        const innerRim = makeNode('InnerRim', plaqueW - 10, plaqueH - 10, plaque);
-        drawBox(innerRim, plaqueW - 10, plaqueH - 10, '#8A5F39', '#B98D5A', 14, 1.0, 0);
+        // Place crisp carved plaque title centered inside the authentic wooden plaque with rivets
+        const plaqueW = 200;
+        const plaqueH = 36;
         const pLbl = makeLabel(
-            plaque,
+            frame,
             '【灵谷镇街坊】',
             18,
-            '#FFF6DE',
-            plaqueW - 20,
-            plaqueH - 6,
+            '#FFF3D1',
+            plaqueW,
+            plaqueH,
             HorizontalTextAlignment.CENTER,
             false,
             '#3E200B',
             1.6
         );
         pLbl.overflow = Label.Overflow.NONE;
-        pLbl.node.setPosition(0, 1, 0);
+        pLbl.node.setPosition(0, frameH / 2 - 30.5, 0);
 
         let curTopY = frameH / 2 - padTop;
         for (const [key, name, place] of npcs) {
