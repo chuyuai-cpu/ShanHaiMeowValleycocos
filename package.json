@@ -1,0 +1,13 @@
+{
+    "name": "ShanHaiMeowValleycocos",
+    "type": "3d",
+    "version": "unknow",
+    "uuid": "3104c680-dd52-438d-b557-0a6757ad25f9",
+    "creator": {
+        "version": "3.8.8"
+    },
+    "pink": {
+        "uuid": "44bf5f13-033f-45f4-b371-7149c42e12b8",
+        "version": "1.145.3"
+    }
+}
