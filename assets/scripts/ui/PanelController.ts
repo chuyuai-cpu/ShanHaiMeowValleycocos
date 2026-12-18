@@ -99,25 +99,53 @@ export class PanelController {
         this.drawerCard = makeNode('DrawerCard', dw, drawerH, this.drawerRoot);
         this.drawerCard.setPosition(0, navY + navH / 2 + drawerH / 2 + 2, 0);
         addBlocker(this.drawerCard);
-        applyPanelSprite(this.drawerCard, UIArt.PANEL_WOOD, true);
 
-        // Carved wooden title plaque overlapping top-left + round wooden close button top-right
-        const plaque = makeNode('TitlePlaque', 248, 52, this.drawerCard);
-        plaque.setPosition(-dw / 2 + 158, drawerH / 2 - 12, 0);
-        applyPanelSprite(plaque, UIArt.WOOD_PLAQUE, true);
-        this.drawerTitleLbl = makeLabel(plaque, '山海 · 集市', 21, '#FFFDF7', 220, 32, HorizontalTextAlignment.CENTER, false, '#6E3C0C', 1.8);
-        this.drawerTitleLbl.node.setPosition(0, 1, 0);
+        // Inner torn-edge parchment sheet with botanical corners (drawn behind ScrollView)
+        const parchNode = makeNode('DrawerParchmentBg', dw - 54, drawerH - 110, this.drawerCard);
+        parchNode.setPosition(0, -18, 0);
+        const pSp = applyPanelSprite(parchNode, UIArt.DRAWER_PARCHMENT_BG_V2, false);
+        pSp.trim = false;
 
-        const closeBtn = makeRoundWoodButton(this.drawerCard, 48, '✕', 20, () => {
+        // Scrollable content sits directly inside the parchment sheet
+        const sv = makeScrollView(this.drawerCard, dw - 62, drawerH - 144, 10, 8);
+        sv.root.setPosition(0, -24, 0);
+        this.scrollView = sv.scroll;
+        this.scrollContent = sv.content;
+
+        // Outer vine+brass carved wooden frame overlay (drawn ABOVE parchment & scroll edges!)
+        const frameOverlay = makeNode('DrawerWoodFrame', dw, drawerH, this.drawerCard);
+        const fSp = applyPanelSprite(frameOverlay, UIArt.DRAWER_WOOD_FRAME_V2, false);
+        fSp.trim = false;
+
+        // Dynamic live title centered inside the carved wooden plaque (keeping sleeping cat on right)
+        // Plaque center in 675x854 image: x=194, y=49 => Cocos local offset
+        const sx = dw / 675;
+        const sy = drawerH / 854;
+        this.drawerTitleLbl = makeLabel(
+            this.drawerCard,
+            '山海 · 集市',
+            22,
+            '#FFF6DE',
+            188,
+            34,
+            HorizontalTextAlignment.CENTER,
+            false,
+            '#4A2B12',
+            1.8
+        );
+        this.drawerTitleLbl.overflow = Label.Overflow.NONE;
+        this.drawerTitleLbl.node.setPosition((192 - 337.5) * sx, (427 - 49) * sy, 0);
+
+        // Invisible clickable hit area aligned directly over the hand-drawn wooden × button (624, 62)
+        const closeHit = makeNode('CloseHit', 66, 66, this.drawerCard);
+        closeHit.setPosition((624 - 337.5) * sx, (427 - 62) * sy, 0);
+        const cBtn = closeHit.addComponent(Button);
+        cBtn.transition = Button.Transition.SCALE;
+        cBtn.zoomScale = 0.92;
+        closeHit.on(Button.EventType.CLICK, () => {
             AudioManager.playClick();
             this.close();
         });
-        closeBtn.node.setPosition(dw / 2 - 36, drawerH / 2 - 16, 0);
-
-        const sv = makeScrollView(this.drawerCard, dw - 44, drawerH - 82, 10, 10);
-        sv.root.setPosition(0, -14, 0);
-        this.scrollView = sv.scroll;
-        this.scrollContent = sv.content;
 
         // Unified floating scroll-down guide pill matching 灵谷镇 visual & interaction
         const hintBaseY = -drawerH / 2 + 42;

@@ -127,6 +127,8 @@ export const UIArt = {
     TAB_SIGN_ACTIVE_V2: 'textures/ui_linggu/tab_sign_active_v2',
     TOP_HUD_LEFT_V2: 'textures/ui_linggu/top_hud_left_v2',
     TOP_HUD_WEATHER_V2: 'textures/ui_linggu/top_hud_weather_v2',
+    DRAWER_WOOD_FRAME_V2: 'textures/ui_linggu/drawer_wood_frame_v2',
+    DRAWER_PARCHMENT_BG_V2: 'textures/ui_linggu/drawer_parchment_bg_v2',
     STORY_BG_V2: 'textures/ui_story/story_bg_v2',
     STORY_CARD_FRAME_V2: 'textures/ui_story/story_card_frame_v2',
     STORY_PORTRAIT_CHEN_V2: 'textures/ui_story/story_portrait_chen_v2',

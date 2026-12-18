@@ -197,21 +197,21 @@ export class Main extends Component {
         const topHud = makeNode('TopHUD', 720, 96, root);
         topHud.setPosition(0, hudY, 0);
 
-        // Left cat-avatar wooden bar (386:76 aspect ratio)
-        const leftBar = makeNode('GoldPill', 364, 72, topHud);
+        // Left cat-avatar wooden bar (450:92 exact aspect ratio matching repaired top_hud_left_v2.png)
+        const leftBar = makeNode('GoldPill', 364, 74, topHud);
         leftBar.setPosition(-164, 0, 0);
         const lbSp = applyPanelSprite(leftBar, UIArt.TOP_HUD_LEFT_V2, false);
         lbSp.trim = false;
         this.goldPillNode = leftBar;
 
-        this.lvLbl = makeLabel(leftBar, 'Lv.1', 16, '#FFFDF5', 70, 24, HorizontalTextAlignment.CENTER, false, '#4A2B12', 1.8);
-        this.lvLbl.node.setPosition(-88, 13, 0);
+        this.lvLbl = makeLabel(leftBar, 'Lv.1', 16, '#FFFDF5', 66, 24, HorizontalTextAlignment.CENTER, false, '#4A2B12', 1.8);
+        this.lvLbl.node.setPosition(-83, 11, 0);
 
-        this.xpBar = makeProgressBar(leftBar, 53, 8, '#F0B64B', '#4A2B1200');
-        this.xpBar.root.setPosition(-88, -10, 0);
+        this.xpBar = makeProgressBar(leftBar, 56, 7, '#F0B64B', '#4A2B1200');
+        this.xpBar.root.setPosition(-83, -8, 0);
 
-        this.goldLbl = makeLabel(leftBar, '120', 19, '#FFFDF5', 130, 26, HorizontalTextAlignment.CENTER, false, '#4A2B12', 1.8);
-        this.goldLbl.node.setPosition(82, 0, 0);
+        this.goldLbl = makeLabel(leftBar, '120', 19, '#FFFDF5', 148, 28, HorizontalTextAlignment.CENTER, false, '#4A2B12', 1.8);
+        this.goldLbl.node.setPosition(78, 1, 0);
 
         // Right weather parchment plaque (114:54 aspect ratio)
         const weatherPlaque = makeNode('WeatherPlaque', 118, 56, topHud);
