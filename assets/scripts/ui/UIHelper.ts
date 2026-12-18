@@ -5,6 +5,7 @@ import {
     Graphics,
     HorizontalTextAlignment,
     Label,
+    LabelOutline,
     Layout,
     Layers,
     Mask,
@@ -19,27 +20,61 @@ import {
 } from 'cc';
 
 export const UITheme = {
-    COL_BG: '#FAF2E2',
-    COL_BG_DARK: '#EADBC0',
-    COL_PANEL: '#FFF9EE',
-    COL_CARD: '#FFFDF8',
-    COL_CARD_LOCKED: '#EFE5D4',
-    COL_WOOD: '#93623A',
-    COL_WOOD_DARK: '#5E381B',
-    COL_INK: '#422916',
-    COL_INKS: '#825F41',
-    COL_PERSIM: '#E87A48',
-    COL_PERSIM_DARK: '#B35126',
-    COL_LEAF: '#5FB365',
-    COL_LEAF_DARK: '#3B7D40',
-    COL_WATER: '#4C9EC4',
-    COL_WATER_DARK: '#2D6C8A',
-    COL_GOLD: '#E9A825',
-    COL_BAD: '#CE5746',
-    COL_CREAM: '#FFF6E5',
-    COL_SAGE_SOFT: '#E9F3E2',
-    COL_SKY_SOFT: '#E7F3F8',
+    COL_BG: '#F3ECE0',
+    COL_BG_DARK: '#DFD3BE',
+    COL_PANEL: '#FBF3E0F2',
+    COL_PANEL_SOLID: '#FBF3E0',
+    COL_CARD: '#FFF9ECF5',
+    COL_CARD_LOCKED: '#EAE0CCE8',
+    COL_WOOD: '#6E4728',
+    COL_WOOD_DARK: '#462A15',
+    COL_WOOD_LIGHT: '#9C6D43',
+    COL_INK: '#3D2616',
+    COL_INKS: '#74573E',
+    COL_PERSIM: '#D86839',
+    COL_PERSIM_DARK: '#8F3C1A',
+    COL_LEAF: '#5B9E4E',
+    COL_LEAF_DARK: '#32632C',
+    COL_WATER: '#4D96BE',
+    COL_WATER_DARK: '#245A78',
+    COL_GOLD: '#E8A638',
+    COL_GOLD_DARK: '#8C5212',
+    COL_BAD: '#C34E3F',
+    COL_CREAM: '#FFF9ECE8',
+    COL_SAGE_SOFT: '#E5F0DF',
+    COL_SKY_SOFT: '#E3F0F6',
 };
+
+export const UIArt = {
+    PANEL_WOOD: 'textures/ui_ghibli/panel_wood_parchment',
+    CARD_PARCHMENT: 'textures/ui_ghibli/card_parchment',
+    CARD_LOCKED: 'textures/ui_ghibli/card_parchment_locked',
+    HUD_CAPSULE: 'textures/ui_ghibli/hud_wood_capsule',
+    WOOD_PLAQUE: 'textures/ui_ghibli/wood_plaque_title',
+    DOCK_BAR: 'textures/ui_ghibli/wood_dock_bar',
+    DOCK_ACTIVE: 'textures/ui_ghibli/wood_dock_active',
+    SEED_TRAY: 'textures/ui_ghibli/seed_tray_wood',
+    BTN_GOLD: 'textures/ui_ghibli/btn_gold',
+    BTN_LEAF: 'textures/ui_ghibli/btn_leaf',
+    BTN_WATER: 'textures/ui_ghibli/btn_water',
+    BTN_WOOD: 'textures/ui_ghibli/btn_wood',
+    BTN_DANGER: 'textures/ui_ghibli/btn_danger',
+    BTN_ROUND_WOOD: 'textures/ui_ghibli/btn_round_wood',
+    BADGE_LEVEL: 'textures/ui_ghibli/badge_level_ring',
+    ICON_SLOT: 'textures/ui_ghibli/icon_slot_circle',
+    ORB_WATER: 'textures/ui_ghibli/orb_water',
+    ORB_FERT: 'textures/ui_ghibli/orb_fert',
+    ORB_HARVEST: 'textures/ui_ghibli/orb_harvest',
+    TAB_MARKET: 'textures/ui_ghibli/tab_market',
+    TAB_WORK: 'textures/ui_ghibli/tab_work',
+    TAB_BEAST: 'textures/ui_ghibli/tab_beast',
+    TAB_BUILD: 'textures/ui_ghibli/tab_build',
+    TAB_QUEST: 'textures/ui_ghibli/tab_quest',
+    PORTRAIT_CHEN: 'textures/ui_ghibli/portrait_chen_qianqian',
+    PORTRAIT_QINGHE: 'textures/ui_ghibli/portrait_qinghe',
+};
+
+export type BtnStyle = 'prime' | 'leaf' | 'water' | 'ghost' | 'danger';
 
 const spriteCache = new Map<string, SpriteFrame>();
 const latestSpriteReq = new WeakMap<Sprite, string>();
@@ -53,8 +88,20 @@ export function hexColor(hex: string, alpha = 255): Color {
     return new Color(r, g, b, a);
 }
 
-export function loadSprite(sprite: Sprite, resPath: string): void {
+export function preloadUIArt(): void {
+    const paths = Object.values(UIArt);
+    for (const p of paths) {
+        const fullPath = `${p}/spriteFrame`;
+        if (spriteCache.has(fullPath)) continue;
+        resources.load(fullPath, SpriteFrame, (err, sf) => {
+            if (!err && sf) spriteCache.set(fullPath, sf);
+        });
+    }
+}
+
+export function loadSprite(sprite: Sprite, resPath: string, sliced = false): void {
     sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+    sprite.type = sliced ? Sprite.Type.SLICED : Sprite.Type.SIMPLE;
     const fullPath = `${resPath}/spriteFrame`;
     latestSpriteReq.set(sprite, fullPath);
     const cached = spriteCache.get(fullPath);
@@ -67,9 +114,19 @@ export function loadSprite(sprite: Sprite, resPath: string): void {
         spriteCache.set(fullPath, sf);
         if (sprite && sprite.isValid && latestSpriteReq.get(sprite) === fullPath) {
             sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+            sprite.type = sliced ? Sprite.Type.SLICED : Sprite.Type.SIMPLE;
             sprite.spriteFrame = sf;
         }
     });
+}
+
+export function applyPanelSprite(node: Node, resPath: string, sliced = true, tintHex?: string): Sprite {
+    let sp = node.getComponent(Sprite);
+    if (!sp) sp = node.addComponent(Sprite);
+    if (tintHex) sp.color = hexColor(tintHex);
+    else sp.color = new Color(255, 255, 255, 255);
+    loadSprite(sp, resPath, sliced);
+    return sp;
 }
 
 export function makeNode(name: string, w: number, h: number, parent?: Node): Node {
@@ -86,9 +143,9 @@ export function drawBox(
     w: number,
     h: number,
     bgHex: string,
-    borderHex = '#8C5A2B',
-    radius = 10,
-    borderWidth = 2,
+    borderHex = '#6E4728',
+    radius = 12,
+    borderWidth = 1.6,
     shadowDepth = 0
 ): Graphics {
     let g = node.getComponent(Graphics);
@@ -97,20 +154,28 @@ export function drawBox(
     const x = -w / 2;
     const y = -h / 2;
     if (shadowDepth > 0) {
-        g.fillColor = hexColor(borderHex, 200);
-        g.roundRect(x, y - shadowDepth, w, h, radius);
+        g.fillColor = hexColor('#342212', 46);
+        g.roundRect(x + 1, y - shadowDepth - 1, w, h, radius);
         g.fill();
     }
     g.fillColor = hexColor(bgHex);
     g.roundRect(x, y, w, h, radius);
     g.fill();
-    if (borderWidth > 0) {
+    if (borderWidth > 0 && borderHex !== '#00000000') {
         g.strokeColor = hexColor(borderHex);
         g.lineWidth = borderWidth;
         g.roundRect(x, y, w, h, radius);
         g.stroke();
     }
     return g;
+}
+
+export function setLabelOutline(lbl: Label, hex: string, width = 1.6): void {
+    let ol = lbl.node.getComponent(LabelOutline);
+    if (!ol) ol = lbl.node.addComponent(LabelOutline);
+    ol.color = hexColor(hex);
+    ol.width = width;
+    ol.enabled = width > 0;
 }
 
 export function makeLabel(
@@ -121,20 +186,27 @@ export function makeLabel(
     w = 0,
     h = 0,
     align: HorizontalTextAlignment = HorizontalTextAlignment.LEFT,
-    wrap = false
+    wrap = false,
+    outlineHex?: string,
+    outlineWidth = 1.5
 ): Label {
     const node = makeNode('Lbl', w || 100, h || fontSize + 8, parent);
     const lbl = node.addComponent(Label);
     lbl.string = text;
     lbl.fontSize = fontSize;
-    lbl.lineHeight = Math.round(fontSize * 1.32);
+    lbl.lineHeight = Math.round(fontSize * 1.38);
     lbl.color = hexColor(colorHex);
     lbl.horizontalAlign = align;
     lbl.verticalAlign = VerticalTextAlignment.CENTER;
     if (wrap && w > 0) {
+        lbl.enableWrapText = true;
         lbl.overflow = Label.Overflow.RESIZE_HEIGHT;
     } else if (w > 0 && h > 0) {
+        lbl.enableWrapText = false;
         lbl.overflow = Label.Overflow.SHRINK;
+    }
+    if (outlineHex) {
+        setLabelOutline(lbl, outlineHex, outlineWidth);
     }
     return lbl;
 }
@@ -152,30 +224,44 @@ export function makeButton(
     w: number,
     h: number,
     text: string,
-    style: 'prime' | 'leaf' | 'water' | 'ghost' | 'danger' = 'prime',
+    style: BtnStyle = 'prime',
     fontSize = 13,
     onClick?: () => void
-): { node: Node; btn: Button; label: Label; setStyle: (s: 'prime' | 'leaf' | 'water' | 'ghost' | 'danger', disabled?: boolean, keepClickable?: boolean) => void } {
+): { node: Node; btn: Button; label: Label; setStyle: (s: BtnStyle, disabled?: boolean, keepClickable?: boolean) => void } {
     const node = makeNode('Btn', w, h, parent);
-    const palette = {
-        prime: { bg: UITheme.COL_PERSIM, border: UITheme.COL_PERSIM_DARK, txt: '#FFFFFF' },
-        leaf: { bg: UITheme.COL_LEAF, border: UITheme.COL_LEAF_DARK, txt: '#FFFFFF' },
-        water: { bg: UITheme.COL_WATER, border: UITheme.COL_WATER_DARK, txt: '#FFFFFF' },
-        ghost: { bg: UITheme.COL_CREAM, border: UITheme.COL_WOOD, txt: UITheme.COL_INK },
-        danger: { bg: UITheme.COL_BAD, border: '#7A251A', txt: '#FFFFFF' },
+    const sp = node.addComponent(Sprite);
+    sp.sizeMode = Sprite.SizeMode.CUSTOM;
+    sp.type = Sprite.Type.SLICED;
+
+    const palette: Record<BtnStyle, { res: string; txt: string; outline: string }> = {
+        prime: { res: UIArt.BTN_GOLD, txt: '#FFFDF7', outline: '#6E3C0C' },
+        leaf: { res: UIArt.BTN_LEAF, txt: '#FFFDF7', outline: '#244C1E' },
+        water: { res: UIArt.BTN_WATER, txt: '#FFFDF7', outline: '#1B445E' },
+        ghost: { res: UIArt.BTN_WOOD, txt: UITheme.COL_INK, outline: '' },
+        danger: { res: UIArt.BTN_DANGER, txt: '#FFFDF7', outline: '#6B1F16' },
     };
 
-    const apply = (s: 'prime' | 'leaf' | 'water' | 'ghost' | 'danger', disabled = false, keepClickable = false) => {
+    const label = makeLabel(node, text, fontSize, palette[style].txt, w - 12, h - 6, HorizontalTextAlignment.CENTER);
+    label.node.setPosition(0, 1, 0);
+
+    const btn = node.addComponent(Button);
+    btn.transition = Button.Transition.SCALE;
+    btn.zoomScale = 0.94;
+
+    const apply = (s: BtnStyle, disabled = false, keepClickable = false) => {
         const p = palette[s];
-        drawBox(node, w, h, disabled ? '#D8CBB8' : p.bg, disabled ? '#9E8E7A' : p.border, 8, 2, disabled ? 0 : 2);
-        label.color = hexColor(disabled ? '#7A6E60' : p.txt);
+        loadSprite(sp, p.res, true);
+        sp.color = disabled ? hexColor('#C8BEB0', 225) : new Color(255, 255, 255, 255);
+        label.color = hexColor(disabled ? '#7A6C5E' : p.txt);
+        const ol = label.node.getComponent(LabelOutline);
+        if (!disabled && p.outline) {
+            setLabelOutline(label, p.outline, 1.5);
+        } else if (ol) {
+            ol.enabled = false;
+        }
         btn.interactable = keepClickable ? true : !disabled;
     };
 
-    const label = makeLabel(node, text, fontSize, palette[style].txt, w - 10, h - 4, HorizontalTextAlignment.CENTER);
-    const btn = node.addComponent(Button);
-    btn.transition = Button.Transition.SCALE;
-    btn.zoomScale = 0.95;
     apply(style, false);
 
     if (onClick) {
@@ -183,6 +269,45 @@ export function makeButton(
     }
 
     return { node, btn, label, setStyle: apply };
+}
+
+export function makeRoundWoodButton(
+    parent: Node,
+    size: number,
+    text: string,
+    fontSize = 15,
+    onClick?: () => void
+): { node: Node; btn: Button; label: Label } {
+    const node = makeNode('RoundWoodBtn', size, size, parent);
+    applyPanelSprite(node, UIArt.BTN_ROUND_WOOD, false);
+    const label = makeLabel(node, text, fontSize, '#FFFDF5', size - 8, size - 8, HorizontalTextAlignment.CENTER, false, '#462A15', 1.6);
+    label.node.setPosition(0, 1, 0);
+    const btn = node.addComponent(Button);
+    btn.transition = Button.Transition.SCALE;
+    btn.zoomScale = 0.92;
+    if (onClick) node.on(Button.EventType.CLICK, onClick);
+    return { node, btn, label };
+}
+
+export function makeOrbButton(
+    parent: Node,
+    size: number,
+    orbRes: string,
+    text: string,
+    outlineHex: string,
+    onClick?: () => void
+): { node: Node; btn: Button; label: Label } {
+    const node = makeNode('OrbBtn', size, size + 10, parent);
+    const orbNode = makeNode('Orb', size, size, node);
+    orbNode.setPosition(0, 4, 0);
+    applyPanelSprite(orbNode, orbRes, false);
+    const label = makeLabel(node, text, 14, '#FFFDF7', size + 10, 22, HorizontalTextAlignment.CENTER, false, outlineHex, 2.0);
+    label.node.setPosition(0, -size / 2 + 8, 0);
+    const btn = node.addComponent(Button);
+    btn.transition = Button.Transition.SCALE;
+    btn.zoomScale = 0.92;
+    if (onClick) node.on(Button.EventType.CLICK, onClick);
+    return { node, btn, label };
 }
 
 export function makeScrollView(parent: Node, w: number, h: number, spacing = 8, padding = 8): { root: Node; scroll: ScrollView; content: Node } {
@@ -225,7 +350,7 @@ export function makeProgressBar(parent: Node, w: number, h: number, fillHex: str
         g.clear();
         const x = -w / 2;
         const y = -h / 2;
-        g.fillColor = hexColor(bgHex, 180);
+        g.fillColor = hexColor(bgHex, 200);
         g.roundRect(x, y, w, h, h / 2);
         g.fill();
         const r = Math.max(0, Math.min(1, curRatio));

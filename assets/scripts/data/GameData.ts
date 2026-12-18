@@ -526,11 +526,14 @@ export class GameData {
         return `${m}分${s % 60}秒`;
     }
 
+    private static readonly GHIBLI_CROP_KEYS = new Set<string>(['zhuyu', 'xuncao', 'shatang']);
+
     static cropIconRes(cropId: string, stage: 0 | 1 | 2): string {
-        if (stage === 0) return 'textures/svg/crop_sprout';
+        if (stage === 0) return 'textures/ghibli/crop_sprout';
+        if (GameData.GHIBLI_CROP_KEYS.has(cropId)) return `textures/ghibli/crop_${cropId}_2`;
         const key = `crop_${cropId}_${stage}`;
         if (GameData.EXISTING_SVG_KEYS.has(key)) return `textures/svg/${key}`;
-        return stage === 1 ? 'textures/svg/crop_zhuyu_1' : 'textures/svg/crop_zhuyu_2';
+        return stage === 1 ? 'textures/ghibli/crop_zhuyu_2' : 'textures/ghibli/crop_zhuyu_2';
     }
 
     static beastIconRes(beastId: string): string {

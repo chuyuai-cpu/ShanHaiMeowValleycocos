@@ -1,12 +1,5 @@
-import { Graphics, Node, UITransform } from 'cc';
-import { hexColor, makeNode } from './UIHelper';
-
-interface CloudItem {
-    x: number;
-    y: number;
-    w: number;
-    speed: number;
-}
+import { Graphics, Node, Sprite, UITransform } from 'cc';
+import { hexColor, loadSprite, makeNode } from './UIHelper';
 
 interface WeatherParticle {
     x: number;
@@ -19,12 +12,15 @@ interface WeatherParticle {
 
 export class ValleyBackground {
     readonly root: Node;
-    private skyG: Graphics;
+    private bgNode: Node;
+    private bgSprite: Sprite;
+    private washG: Graphics;
     private fxG: Graphics;
     private w: number;
     private h: number;
+    private region = 'dryland';
     private weather = 'sunny';
-    private clouds: CloudItem[] = [];
+    private lastTex = '';
     private particles: WeatherParticle[] = [];
 
     constructor(parent: Node, w: number, h: number) {
@@ -32,31 +28,27 @@ export class ValleyBackground {
         this.h = h;
         this.root = makeNode('ValleyBG', w, h, parent);
 
-        const skyNode = makeNode('Sky', w, h, this.root);
-        this.skyG = skyNode.addComponent(Graphics);
+        this.bgNode = makeNode('PaintedBG', w, h, this.root);
+        this.bgSprite = this.bgNode.addComponent(Sprite);
+        this.bgSprite.sizeMode = Sprite.SizeMode.CUSTOM;
+
+        const washNode = makeNode('AtmosphereWash', w, h, this.root);
+        this.washG = washNode.addComponent(Graphics);
 
         const fxNode = makeNode('WeatherFX', w, h, this.root);
         this.fxG = fxNode.addComponent(Graphics);
 
-        for (let i = 0; i < 5; i++) {
-            this.clouds.push({
-                x: -w / 2 + (i * w) / 4,
-                y: h / 2 - 120 - (i % 3) * 48,
-                w: 84 + (i % 3) * 26,
-                speed: 7 + (i % 3) * 3,
-            });
-        }
-        for (let i = 0; i < 24; i++) {
+        for (let i = 0; i < 22; i++) {
             this.particles.push({
                 x: (Math.random() - 0.5) * w,
                 y: (Math.random() - 0.5) * h,
                 vx: 0,
                 vy: 0,
-                size: 2 + Math.random() * 2.5,
-                alpha: 60 + Math.random() * 90,
+                size: 1.8 + Math.random() * 2.4,
+                alpha: 55 + Math.random() * 85,
             });
         }
-        this.setWeather('sunny');
+        this.setRegionAndWeather('dryland', 'sunny');
     }
 
     resize(w: number, h: number): void {
@@ -64,79 +56,63 @@ export class ValleyBackground {
         this.w = w;
         this.h = h;
         this.root.getComponent(UITransform)?.setContentSize(w, h);
-        this.drawStaticScene();
+        this.bgNode.getComponent(UITransform)?.setContentSize(w, h);
+        this.drawAtmosphereWash();
     }
 
     setWeather(weather: string): void {
+        this.setRegionAndWeather(this.region, weather);
+    }
+
+    setRegionAndWeather(region: string, weather: string): void {
+        this.region = region || 'dryland';
         this.weather = weather || 'sunny';
+
+        let texPath = 'textures/ghibli/bg_valley_sunny';
+        if (this.region === 'town') {
+            texPath = 'textures/ghibli/bg_town';
+        } else if (this.region === 'chengnan') {
+            texPath = 'textures/ghibli/bg_chengnan';
+        } else if (this.weather === 'rainy') {
+            texPath = 'textures/ghibli/bg_valley_rainy';
+        }
+
+        if (texPath !== this.lastTex) {
+            this.lastTex = texPath;
+            loadSprite(this.bgSprite, texPath);
+        }
+
         for (const p of this.particles) {
             if (this.weather === 'rainy') {
-                p.vx = -32 - Math.random() * 16;
-                p.vy = -260 - Math.random() * 110;
+                p.vx = -38 - Math.random() * 18;
+                p.vy = -270 - Math.random() * 120;
             } else if (this.weather === 'cloudy') {
-                p.vx = 14 + Math.random() * 12;
-                p.vy = -4 + Math.random() * 8;
+                p.vx = 12 + Math.random() * 10;
+                p.vy = -3 + Math.random() * 6;
             } else {
-                p.vx = (Math.random() - 0.5) * 14;
+                p.vx = (Math.random() - 0.5) * 12;
                 p.vy = 10 + Math.random() * 14;
             }
         }
-        this.drawStaticScene();
+        this.drawAtmosphereWash();
     }
 
-    private drawStaticScene(): void {
-        const g = this.skyG;
+    private drawAtmosphereWash(): void {
+        const g = this.washG;
         const w = this.w;
         const h = this.h;
         g.clear();
-
-        const skyTop = this.weather === 'rainy' ? '#CBD9E6' : (this.weather === 'cloudy' ? '#DCE6EC' : '#FBEFD7');
-        const skyMid = this.weather === 'rainy' ? '#DDE7EE' : (this.weather === 'cloudy' ? '#ECEFEA' : '#FAF2E2');
-        const hillFar = this.weather === 'rainy' ? '#9AB1BA' : (this.weather === 'cloudy' ? '#AFC1B8' : '#C9D9BA');
-        const hillNear = this.weather === 'rainy' ? '#86A39B' : (this.weather === 'cloudy' ? '#9AB49E' : '#B4CCA0');
-        const groundCol = this.weather === 'rainy' ? '#E4DFD0' : '#F3E7CE';
-
-        g.fillColor = hexColor(skyMid);
-        g.rect(-w / 2, -h / 2, w, h);
-        g.fill();
-
-        g.fillColor = hexColor(skyTop);
-        g.rect(-w / 2, h * 0.08, w, h * 0.42);
-        g.fill();
-
-        if (this.weather === 'sunny') {
-            g.fillColor = hexColor('#FFE9A8', 115);
-            g.circle(w * 0.28, h * 0.34, 88);
+        if (this.region === 'dryland' && this.weather === 'cloudy') {
+            // Soft Marnie-style cool misty glaze on cloudy days
+            g.fillColor = hexColor('#C8DCE4', 52);
+            g.rect(-w / 2, -h / 2, w, h);
             g.fill();
-            g.fillColor = hexColor('#FFF4CC', 165);
-            g.circle(w * 0.28, h * 0.34, 52);
+        } else if (this.region === 'town') {
+            // Subtle warm lantern readability glaze over central town area
+            g.fillColor = hexColor('#FFF6E6', 36);
+            g.rect(-w / 2, -h / 2, w, h);
             g.fill();
         }
-
-        // Far misty mountains
-        g.fillColor = hexColor(hillFar, 160);
-        g.moveTo(-w / 2, h * 0.14);
-        g.quadraticCurveTo(-w * 0.22, h * 0.28, 0, h * 0.18);
-        g.quadraticCurveTo(w * 0.24, h * 0.29, w / 2, h * 0.16);
-        g.lineTo(w / 2, -h / 2);
-        g.lineTo(-w / 2, -h / 2);
-        g.close();
-        g.fill();
-
-        // Near rolling hills
-        g.fillColor = hexColor(hillNear, 190);
-        g.moveTo(-w / 2, h * 0.09);
-        g.quadraticCurveTo(-w * 0.15, h * 0.18, w * 0.08, h * 0.10);
-        g.quadraticCurveTo(w * 0.32, h * 0.17, w / 2, h * 0.08);
-        g.lineTo(w / 2, -h / 2);
-        g.lineTo(-w / 2, -h / 2);
-        g.close();
-        g.fill();
-
-        // Warm meadow courtyard base
-        g.fillColor = hexColor(groundCol);
-        g.rect(-w / 2, -h / 2, w, h * 0.56);
-        g.fill();
     }
 
     tick(dt: number): void {
@@ -145,21 +121,6 @@ export class ValleyBackground {
         const h = this.h;
         g.clear();
 
-        // Soft drifting clouds
-        const cloudAlpha = this.weather === 'rainy' ? 120 : 175;
-        g.fillColor = hexColor('#FFFDF8', cloudAlpha);
-        for (const c of this.clouds) {
-            c.x += c.speed * dt;
-            if (c.x - c.w > w / 2) c.x = -w / 2 - c.w;
-            g.roundRect(c.x - c.w / 2, c.y - 12, c.w, 24, 12);
-            g.fill();
-            g.circle(c.x - c.w * 0.16, c.y + 8, 16);
-            g.fill();
-            g.circle(c.x + c.w * 0.14, c.y + 6, 13);
-            g.fill();
-        }
-
-        // Gentle weather atmosphere particles
         for (const p of this.particles) {
             p.x += p.vx * dt;
             p.y += p.vy * dt;
@@ -169,17 +130,18 @@ export class ValleyBackground {
             if (p.x > w / 2) p.x = -w / 2;
 
             if (this.weather === 'rainy') {
-                g.strokeColor = hexColor('#8CBBD9', Math.round(p.alpha + 40));
-                g.lineWidth = 1.6;
+                g.strokeColor = hexColor('#DCEEF8', Math.round(p.alpha + 45));
+                g.lineWidth = 1.4;
                 g.moveTo(p.x, p.y);
-                g.lineTo(p.x - 4, p.y - 14);
+                g.lineTo(p.x - 4, p.y - 16);
                 g.stroke();
             } else if (this.weather === 'cloudy') {
-                g.fillColor = hexColor('#FFFFFF', Math.round(p.alpha * 0.6));
-                g.circle(p.x, p.y, p.size * 1.4);
+                g.fillColor = hexColor('#FFFFFF', Math.round(p.alpha * 0.45));
+                g.circle(p.x, p.y, p.size * 1.6);
                 g.fill();
             } else {
-                g.fillColor = hexColor('#FFE799', Math.round(p.alpha));
+                // Sunlit Ghibli meadow pollen motes
+                g.fillColor = hexColor('#FFF4BF', Math.round(p.alpha * 1.15));
                 g.circle(p.x, p.y, p.size);
                 g.fill();
             }
