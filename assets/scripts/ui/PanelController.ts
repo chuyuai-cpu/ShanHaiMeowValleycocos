@@ -1,4 +1,4 @@
-import { Button, HorizontalTextAlignment, Label, Layout, Node, ScrollView, Sprite, Tween, tween, UIOpacity, Vec3 } from 'cc';
+import { Button, Color, HorizontalTextAlignment, Label, Layout, Node, ScrollView, Sprite, Tween, tween, UIOpacity, Vec3 } from 'cc';
 import { AudioManager } from '../core/AudioManager';
 import { GameState } from '../core/GameState';
 import { GameData } from '../data/GameData';
@@ -20,6 +20,8 @@ import {
 interface DockTabItem {
     node: Node;
     activeBg: Node;
+    iconNode: Node;
+    label: Label;
     dot: Node;
 }
 
@@ -43,27 +45,58 @@ export class PanelController {
 
     constructor(parent: Node, visW: number, visH: number, navY: number, drawerH = 740) {
         const navW = 720;
-        const navH = 117; // exact 675:110 ratio matching dock_wood_v2.png
+        const navH = 117; // exact 675:110 ratio matching dock_wood_base_v2.png
         this.navRoot = makeNode('BottomNav', navW, navH, parent);
         this.navRoot.setPosition(0, navY, 0);
-        const dockSp = applyPanelSprite(this.navRoot, UIArt.DOCK_WOOD_V2, false);
+        const dockSp = applyPanelSprite(this.navRoot, UIArt.DOCK_WOOD_BASE_V2, false);
         dockSp.trim = false;
 
-        // 5 interactive wooden-tab hitboxes aligned 1:1 with dock_wood_v2.png
-        const btnW = 128;
-        const startX = -256;
-        const stepX = 128;
+        // Option B: Blank 5-slot dark wood dock + dynamic golden active tile + 5 independent icon & label layers
+        const slotXs = [-266.7, -133.9, -1.1, 132.3, 266.7];
+        const tabIcons: Record<string, string> = {
+            market: UIArt.DOCK_ICON_MARKET,
+            work: UIArt.DOCK_ICON_CRAFT,
+            beast: UIArt.DOCK_ICON_BEAST,
+            build: UIArt.DOCK_ICON_BUILD,
+            quest: UIArt.DOCK_ICON_QUEST,
+        };
+        const slotW = 133;
+        const slotH = 94;
         GameData.TABS.forEach((t, idx) => {
-            const tabNode = makeNode(`Tab_${t.id}`, btnW, navH, this.navRoot);
-            tabNode.setPosition(startX + idx * stepX, 0, 0);
+            const tabNode = makeNode(`Tab_${t.id}`, slotW, navH, this.navRoot);
+            tabNode.setPosition(slotXs[idx] ?? (-266.7 + idx * 133.3), 0, 0);
 
-            const activeBg = makeNode('ActiveGlow', 114, 88, tabNode);
-            activeBg.setPosition(0, -6, 0);
-            drawBox(activeBg, 114, 88, '#FFF2C030', '#F2BA4E', 14, 3);
+            // Golden lit wooden tile shown only when this tab is active
+            const activeBg = makeNode('ActiveTile', slotW, slotH, tabNode);
+            activeBg.setPosition(0, -12, 0);
+            const activeSp = applyPanelSprite(activeBg, UIArt.DOCK_SLOT_ACTIVE_V2, false);
+            activeSp.trim = false;
             activeBg.active = false;
 
+            // Independent hand-drawn tab icon (lifts slightly when active)
+            const iconNode = makeNode('Icon', 81, 60, tabNode);
+            iconNode.setPosition(0, 3, 0);
+            const iconSp = applyPanelSprite(iconNode, tabIcons[t.id] || UIArt.DOCK_ICON_MARKET, false);
+            iconSp.trim = false;
+
+            // Crisp tab title
+            const label = makeLabel(
+                tabNode,
+                t.n,
+                19,
+                '#FFF4D8',
+                110,
+                26,
+                HorizontalTextAlignment.CENTER,
+                false,
+                '#47220B',
+                1.8
+            );
+            label.overflow = Label.Overflow.NONE;
+            label.node.setPosition(0, -37, 0);
+
             const dot = makeNode('Dot', 14, 14, tabNode);
-            dot.setPosition(38, 28, 0);
+            dot.setPosition(40, 22, 0);
             drawBox(dot, 14, 14, '#E04B3A', '#FFF8E2', 7, 1.8);
             dot.active = false;
 
@@ -82,7 +115,7 @@ export class PanelController {
                 }
             });
 
-            this.tabItems.set(t.id, { node: tabNode, activeBg, dot });
+            this.tabItems.set(t.id, { node: tabNode, activeBg, iconNode, label, dot });
         });
 
         // Bottom Drawer Overlay (created before BottomNav z-order so BottomNav glows clearly above dimmer)
@@ -233,6 +266,9 @@ export class PanelController {
             if (!item) continue;
             const isSel = this._open && t.id === curTab;
             item.activeBg.active = isSel;
+            item.iconNode.setPosition(0, isSel ? 6 : 3, 0);
+            item.iconNode.setScale(isSel ? 1.05 : 1.0, isSel ? 1.05 : 1.0, 1);
+            item.label.color = new Color().fromHEX(isSel ? '#FFFDF2' : '#F3DFC0');
             item.dot.active = !!GameState.S.newTab[t.id];
         }
     }

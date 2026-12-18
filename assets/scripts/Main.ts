@@ -898,11 +898,11 @@ export class Main extends Component {
         const plaque = makeNode('Plaque', 320, 50, card);
         plaque.setPosition(0, 206, 0);
         applyPanelSprite(plaque, UIArt.WOOD_PLAQUE, true);
-        makeLabel(plaque, '欢迎来到 · 山海喵谷', 20, '#FFFDF7', 300, 32, HorizontalTextAlignment.CENTER, false, '#6E3C0C', 1.8);
+        makeLabel(plaque, '欢迎来到 · 山海灵田', 20, '#FFFDF7', 300, 32, HorizontalTextAlignment.CENTER, false, '#6E3C0C', 1.8);
 
         const body = '在这座温暖治愈的山海小谷里：\n• 开垦灵田、种植山海灵草，随晴阴雨天照料田地\n• 建造工坊炼丹酿造，收益翻倍\n• 领养腓腓、当康、耳鼠、毕方、九尾狐等山海异兽\n• Lv.6 解锁灵谷镇，结识陈芊芊与青禾，Lv.7 解锁城南 36 块水田！';
         makeLabel(card, body, 16, UITheme.COL_INK, 520, 200, HorizontalTextAlignment.LEFT, true).node.setPosition(0, 24, 0);
-        makeButton(card, 244, 50, '踏入山海喵谷', 'prime', 17, () => {
+        makeButton(card, 244, 50, '踏入山海灵田', 'prime', 17, () => {
             AudioManager.playClick();
             GameState.S.seenWelcome = true;
             GameState.saveSoon();
@@ -1022,7 +1022,7 @@ export class Main extends Component {
 
         const card = makeNode('LoadCard', 460, 210, ov);
         drawBox(card, 460, 210, '#FAF1DF', '#6E4728', 22, 3, 2);
-        makeLabel(card, '山海喵谷', 30, UITheme.COL_WOOD_DARK, 400, 44, HorizontalTextAlignment.CENTER).node.setPosition(0, 50, 0);
+        makeLabel(card, '山海灵田', 30, UITheme.COL_WOOD_DARK, 400, 44, HorizontalTextAlignment.CENTER).node.setPosition(0, 50, 0);
         const statusLbl = makeLabel(card, '加载中...', 18, '#6E4C2D', 380, 28, HorizontalTextAlignment.CENTER);
         statusLbl.node.setPosition(0, 0, 0);
         const bar = makeProgressBar(card, 320, 16, '#E8B348', '#DFCFB4');
@@ -1176,7 +1176,7 @@ export class Main extends Component {
     private showWinModal(): void {
         const card = this.openModal(600, 370, true);
         makeLabel(card, '🎉 恭喜达成「山海谷主」！', 22, UITheme.COL_WOOD_DARK, 520, 36, HorizontalTextAlignment.CENTER).node.setPosition(0, 124, 0);
-        const msg = `累计经营收入：${GameData.fmtNum(GameState.S.stats.earned)} 金币\n灵谷镇 G土匠已为你解锁「灵蕴红土」最高阶地脉升级，继续经营山海喵谷吧！`;
+        const msg = `累计经营收入：${GameData.fmtNum(GameState.S.stats.earned)} 金币\n灵谷镇 G土匠已为你解锁「灵蕴红土」最高阶地脉升级，继续经营山海灵田吧！`;
         makeLabel(card, msg, 15, UITheme.COL_INK, 500, 120, HorizontalTextAlignment.CENTER, true).node.setPosition(0, 14, 0);
         makeButton(card, 200, 46, '继续经营山谷', 'prime', 16, () => this.closeModal()).node.setPosition(0, -118, 0);
     }

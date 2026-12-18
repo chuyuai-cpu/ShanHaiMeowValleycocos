@@ -1092,7 +1092,7 @@ class GameStateImpl {
         if (!this.spend(cost)) return false;
         this.S.blocks[bi].unlocked = true;
         AudioManager.playBuy();
-        this.emit('toast_requested', `已扩建山海喵谷第 ${bi + 1} 大格（12块新灵田）！`, 'ok');
+        this.emit('toast_requested', `已扩建山海灵田第 ${bi + 1} 大格（12块新灵田）！`, 'ok');
         this.panelDirty = true;
         this.saveSoon();
         this.emit('state_changed');
@@ -1141,7 +1141,7 @@ class GameStateImpl {
         if (this.S.blocks[0].soil_tier < 1) this.S.blocks[0].soil_tier = 1;
         const script: StoryScript = {
             title: 'G土匠 · 免费黑土地翻新',
-            location: '山海喵谷 · 第 1 大格',
+            location: '山海灵田 · 第 1 大格',
             lines: StoryData.SOIL_MASTER_DATA.free_black_event,
             choices: [],
             post_lines: [],

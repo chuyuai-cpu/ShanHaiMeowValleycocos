@@ -152,7 +152,7 @@ export class GameData {
     static readonly WEATHER_DEFS: Record<string, WeatherDef> = {
         sunny: {
             id: 'sunny', n: '晴天', icon: '晴', short: '旱地+10%', weight: 3, col: '#E89B2D',
-            desc: '晴天：山海喵谷旱地作物生长 +10%，虫害出现概率略升（×1.2）。',
+            desc: '晴天：山海灵田旱地作物生长 +10%，虫害出现概率略升（×1.2）。',
             growDryMul: 1.10, growPaddyMul: 1.0, pestMul: 1.20, autoWater: false,
             lines: [
                 '今日晴空万里，暖阳催草木生长，记得常给灵田添水哦。',
@@ -223,7 +223,7 @@ export class GameData {
     static readonly PEST_ORDER: string[] = ['aphid', 'borer', 'moth'];
 
     static readonly MAPS = [
-        { id: 'dryland', n: '山海喵谷', sub: '6×12 可收缩灵田', unlock: 1 },
+        { id: 'dryland', n: '山海灵田', sub: '6×12 可收缩灵田', unlock: 1 },
         { id: 'town', n: '灵谷镇', sub: '商贸/升级/奇遇', unlock: 6 },
         { id: 'chengnan', n: '城南荒田', sub: '36块水田生态', unlock: 7 },
     ];
@@ -284,7 +284,7 @@ export class GameData {
         { id: 'g_tujiang', n: 'G土匠', shop: 'soil_workshop', role: '灵土师（地皮升级）', likes: ['zhuyu', 'shatang'], lines: ['好草靠好土养，把地脉理顺了，灵草自然长得叶厚根壮、药香扑鼻。', '寻常旱地虽能种草，若肯花心思培肥换土，收成可要丰润上许多。'] },
         { id: 'jiaoniang', n: '南溟鲛娘', shop: 'jiaoren_ge', role: '鲛人织月阁阁主（隐藏）', likes: ['hanling', 'jiaozhu'], lines: ['竟能种出城南寒潭灵菱……谷主是有缘人，请入内阁。', '凡人集市不懂这水灵气，我这儿出价高六成半。'] },
         { id: 'gui_chengxiang', n: '醉翁龟丞相', shop: 'bibo_niang', role: '碧波仙酿馆馆主（隐藏）', likes: ['qingping', 'xianniang'], lines: ['好一股清冽青萍香！老夫的私藏酒馆为你敞开。', '拿青萍露和仙酿来，老夫照单高价全收！'] },
-        { id: 'cangming_longnv', n: '沧溟龙女', shop: 'longgong_hang', role: '龙宫秘宝行行主（隐藏）', likes: ['cangminglian', 'yaochilian', 'jindan'], lines: ['沧溟水莲与瑶池霜莲齐绽，龙宫商路正式向山海喵谷开放。', '世间极品水葩与九转金丹，唯有本行出得起双倍灵金。'] },
+        { id: 'cangming_longnv', n: '沧溟龙女', shop: 'longgong_hang', role: '龙宫秘宝行行主（隐藏）', likes: ['cangminglian', 'yaochilian', 'jindan'], lines: ['沧溟水莲与瑶池霜莲齐绽，龙宫商路正式向山海灵田开放。', '世间极品水葩与九转金丹，唯有本行出得起双倍灵金。'] },
     ];
 
     static readonly TOWN_VISIT_EVENTS = [

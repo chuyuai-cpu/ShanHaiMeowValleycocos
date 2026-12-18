@@ -310,7 +310,7 @@ export class TownStageUI {
             } else if (act === 3 && !hs.gift2_done) {
                 statusText = hid === 'chen_qianqian' ? '需要：丹炉温补成品（赠礼推进）' : '需要：丹炉清毒/安神成品（赠礼推进）';
             } else if (act === 3 && hs.gift2_done) {
-                statusText = '已约定回山海喵谷串门，返回主谷即可相见';
+                statusText = '已约定回山海灵田串门，返回主谷即可相见';
             } else if (act === 4) {
                 statusText = `常来主谷串门中（来访 ${hs.revisit_count}/3 次）`;
             } else {
