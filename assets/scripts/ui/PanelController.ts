@@ -235,14 +235,15 @@ export class PanelController {
         }
     }
 
-    /** Unified crisp flat-drawn card matching 灵谷镇 (TownStageUI). */
+    /** Hand-drawn torn-edge parchment card matching 02_market_drawer_layer_3.png. */
     private makeCard(w: number, h: number, locked = false): Node {
         const card = makeNode('Card', w, h, this.scrollContent);
-        drawBox(card, w, h, locked ? '#EFE5D4' : '#FDF7EA', locked ? '#C4AC88' : '#D2B892', 14, 1.5);
+        const sp = applyPanelSprite(card, UIArt.DRAWER_CARD_SLOT_V2, true, locked ? '#DDD0BA' : '#FFFFFF');
+        sp.trim = false;
         return card;
     }
 
-    /** Unified crisp flat-drawn wooden/golden/water/muted pill button matching 灵谷镇 (zero 9-slice squash). */
+    /** Glossy hand-drawn pill/bar buttons matching 02_market_drawer_layer_4.png. */
     private makeTownBtn(
         parent: Node,
         w: number,
@@ -254,21 +255,37 @@ export class PanelController {
         disabled = false
     ): { node: Node; label: Label; setVariant: (v: TownBtnVariant, isDisabled?: boolean) => void } {
         const node = makeNode('TownBtn', w, h, parent);
-        const palettes: Record<TownBtnVariant, { fill: string; border: string; txt: string; outline: string }> = {
+        const palettes: Record<TownBtnVariant, { res?: string; fill?: string; border?: string; txt: string; outline: string }> = {
             wood: { fill: '#7D512C', border: '#4A2B12', txt: '#FFFDF7', outline: '#3B200B' },
-            gold: { fill: '#F0B64B', border: '#9A5F14', txt: '#4A2609', outline: '' },
-            water: { fill: '#5796BA', border: '#27536E', txt: '#FFFDF7', outline: '#1E435A' },
+            gold: { res: w >= 240 ? UIArt.BTN_BAR_GOLD_V2 : UIArt.BTN_PILL_GREEN_V2, txt: '#FFFDF7', outline: w >= 240 ? '#6E3C0C' : '#254C1E' },
+            water: { res: UIArt.BTN_PILL_BLUE_V2, txt: '#FFFDF7', outline: '#1B445E' },
             muted: { fill: '#B8A893', border: '#7D6D58', txt: '#4B3A2A', outline: '' },
         };
 
-        const lbl = makeLabel(node, text, fontSize, palettes[variant].txt, w - 10, h - 2, HorizontalTextAlignment.CENTER, false, palettes[variant].outline || undefined, 1.2);
+        const lbl = makeLabel(
+            node,
+            text,
+            fontSize,
+            palettes[variant].txt,
+            w - 10,
+            h - 2,
+            HorizontalTextAlignment.CENTER,
+            false,
+            palettes[variant].outline || undefined,
+            1.5
+        );
         lbl.node.setPosition(0, 1, 0);
 
         const setVariant = (v: TownBtnVariant, isDisabled = false) => {
             const p = palettes[isDisabled ? 'muted' : v];
-            drawBox(node, w, h, p.fill, p.border, Math.min(10, Math.floor(h * 0.34)), 1.6, 1);
-            lbl.color = isDisabled ? lbl.color : lbl.color;
-            // Re-apply text color via node helper (hex)
+            if (p.res) {
+                const sp = applyPanelSprite(node, p.res, true, '#FFFFFF');
+                sp.trim = false;
+            } else {
+                const sp = node.getComponent(Sprite);
+                if (sp) sp.enabled = false;
+                drawBox(node, w, h, p.fill || '#7D512C', p.border || '#4A2B12', Math.min(10, Math.floor(h * 0.34)), 1.6, 1);
+            }
             const clean = p.txt.replace('#', '');
             lbl.color.set(
                 parseInt(clean.slice(0, 2), 16) || 0,
@@ -289,20 +306,32 @@ export class PanelController {
     private makeIconSlot(parent: Node, x: number, y: number, size: number, iconRes: string): Node {
         const slot = makeNode('IconSlot', size, size, parent);
         slot.setPosition(x, y, 0);
-        drawBox(slot, size, size, '#F5E8D0', '#D2B892', Math.round(size / 2), 1.4);
+        drawBox(slot, size, size, '#F7EEDB', '#CBB088', Math.round(size / 2), 1.6);
         const ic = makeNode('Ic', Math.round(size * 0.72), Math.round(size * 0.72), slot);
         loadSprite(ic.addComponent(Sprite), iconRes, false);
         return slot;
     }
 
+    /** Delicate olive-leaf vine section divider matching 02_market_drawer_layer_3.png. */
     private addSectionHeader(title: string, sub = ''): void {
-        const row = makeNode('SecHdr', 632, 34, this.scrollContent);
-        drawBox(row, 632, 34, '#EFE2C9', '#CDB28C', 10, 1.2);
-        const lbl = makeLabel(row, `❖ ${title}`, 16, UITheme.COL_WOOD_DARK, 300, 26, HorizontalTextAlignment.LEFT);
-        lbl.node.setPosition(-148, 0, 0);
+        const row = makeNode('SecHdr', 612, 38, this.scrollContent);
+        const vL = makeNode('VineL', 112, 30, row);
+        vL.setPosition(-146, 0, 0);
+        const spL = applyPanelSprite(vL, UIArt.DIVIDER_VINE_LEFT, false);
+        spL.trim = false;
+
+        const vR = makeNode('VineR', 112, 30, row);
+        vR.setPosition(146, 0, 0);
+        const spR = applyPanelSprite(vR, UIArt.DIVIDER_VINE_RIGHT, false);
+        spR.trim = false;
+
+        const lbl = makeLabel(row, title, 18, UITheme.COL_WOOD_DARK, 176, 28, HorizontalTextAlignment.CENTER, false, '#FAF1DF', 1.2);
+        lbl.overflow = Label.Overflow.NONE;
+        lbl.node.setPosition(0, 1, 0);
+
         if (sub) {
-            const sl = makeLabel(row, sub, 13, '#6E4C2D', 290, 24, HorizontalTextAlignment.RIGHT);
-            sl.node.setPosition(154, 0, 0);
+            const sl = makeLabel(row, sub, 11, '#7D5C3B', 110, 20, HorizontalTextAlignment.RIGHT);
+            sl.node.setPosition(250, -1, 0);
         }
     }
 
