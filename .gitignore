@@ -22,3 +22,12 @@ node_modules/
 # WebStorm
 #//////////////////////////
 .idea/
+
+#//////////////////////////
+# Local Editor / MCP Tools
+#//////////////////////////
+extensions/
+funplay-cocos-mcp.config.json
+.agents/
+.pink/
+.DS_Store

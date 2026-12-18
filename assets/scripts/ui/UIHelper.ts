@@ -6,6 +6,7 @@ import {
     HorizontalTextAlignment,
     Label,
     Layout,
+    Layers,
     Mask,
     Node,
     resources,
@@ -18,24 +19,26 @@ import {
 } from 'cc';
 
 export const UITheme = {
-    COL_BG: '#F5E6CC',
-    COL_BG_DARK: '#E7CFA8',
-    COL_PANEL: '#FFF8EC',
-    COL_CARD: '#FFFDF7',
-    COL_CARD_LOCKED: '#EFE2CE',
-    COL_WOOD: '#8C5A2B',
-    COL_WOOD_DARK: '#5A3412',
-    COL_INK: '#3D2512',
-    COL_INKS: '#7A5536',
-    COL_PERSIM: '#E06D3B',
-    COL_PERSIM_DARK: '#A8471E',
-    COL_LEAF: '#52A84D',
-    COL_LEAF_DARK: '#347330',
-    COL_WATER: '#3A8FB7',
-    COL_WATER_DARK: '#246280',
-    COL_GOLD: '#E6A117',
-    COL_BAD: '#C94A38',
-    COL_CREAM: '#FFF5E1',
+    COL_BG: '#FAF2E2',
+    COL_BG_DARK: '#EADBC0',
+    COL_PANEL: '#FFF9EE',
+    COL_CARD: '#FFFDF8',
+    COL_CARD_LOCKED: '#EFE5D4',
+    COL_WOOD: '#93623A',
+    COL_WOOD_DARK: '#5E381B',
+    COL_INK: '#422916',
+    COL_INKS: '#825F41',
+    COL_PERSIM: '#E87A48',
+    COL_PERSIM_DARK: '#B35126',
+    COL_LEAF: '#5FB365',
+    COL_LEAF_DARK: '#3B7D40',
+    COL_WATER: '#4C9EC4',
+    COL_WATER_DARK: '#2D6C8A',
+    COL_GOLD: '#E9A825',
+    COL_BAD: '#CE5746',
+    COL_CREAM: '#FFF6E5',
+    COL_SAGE_SOFT: '#E9F3E2',
+    COL_SKY_SOFT: '#E7F3F8',
 };
 
 const spriteCache = new Map<string, SpriteFrame>();
@@ -50,6 +53,7 @@ export function hexColor(hex: string, alpha = 255): Color {
 }
 
 export function loadSprite(sprite: Sprite, resPath: string): void {
+    sprite.sizeMode = Sprite.SizeMode.CUSTOM;
     const fullPath = `${resPath}/spriteFrame`;
     const cached = spriteCache.get(fullPath);
     if (cached && cached.isValid) {
@@ -60,6 +64,7 @@ export function loadSprite(sprite: Sprite, resPath: string): void {
         if (err || !sf) return;
         spriteCache.set(fullPath, sf);
         if (sprite && sprite.isValid) {
+            sprite.sizeMode = Sprite.SizeMode.CUSTOM;
             sprite.spriteFrame = sf;
         }
     });
@@ -67,6 +72,7 @@ export function loadSprite(sprite: Sprite, resPath: string): void {
 
 export function makeNode(name: string, w: number, h: number, parent?: Node): Node {
     const node = new Node(name);
+    node.layer = Layers.Enum.UI_2D;
     const ui = node.addComponent(UITransform);
     ui.setContentSize(w, h);
     if (parent) parent.addChild(node);
@@ -131,6 +137,14 @@ export function makeLabel(
     return lbl;
 }
 
+export function destroyChildren(node: Node): void {
+    const children = [...node.children];
+    for (const child of children) {
+        child.removeFromParent();
+        if (child.isValid) child.destroy();
+    }
+}
+
 export function makeButton(
     parent: Node,
     w: number,
@@ -139,7 +153,7 @@ export function makeButton(
     style: 'prime' | 'leaf' | 'water' | 'ghost' | 'danger' = 'prime',
     fontSize = 13,
     onClick?: () => void
-): { node: Node; btn: Button; label: Label; setStyle: (s: 'prime' | 'leaf' | 'water' | 'ghost' | 'danger', disabled?: boolean) => void } {
+): { node: Node; btn: Button; label: Label; setStyle: (s: 'prime' | 'leaf' | 'water' | 'ghost' | 'danger', disabled?: boolean, keepClickable?: boolean) => void } {
     const node = makeNode('Btn', w, h, parent);
     const palette = {
         prime: { bg: UITheme.COL_PERSIM, border: UITheme.COL_PERSIM_DARK, txt: '#FFFFFF' },
@@ -149,11 +163,11 @@ export function makeButton(
         danger: { bg: UITheme.COL_BAD, border: '#7A251A', txt: '#FFFFFF' },
     };
 
-    const apply = (s: 'prime' | 'leaf' | 'water' | 'ghost' | 'danger', disabled = false) => {
+    const apply = (s: 'prime' | 'leaf' | 'water' | 'ghost' | 'danger', disabled = false, keepClickable = false) => {
         const p = palette[s];
         drawBox(node, w, h, disabled ? '#D8CBB8' : p.bg, disabled ? '#9E8E7A' : p.border, 8, 2, disabled ? 0 : 2);
         label.color = hexColor(disabled ? '#7A6E60' : p.txt);
-        btn.interactable = !disabled;
+        btn.interactable = keepClickable ? true : !disabled;
     };
 
     const label = makeLabel(node, text, fontSize, palette[style].txt, w - 10, h - 4, HorizontalTextAlignment.CENTER);

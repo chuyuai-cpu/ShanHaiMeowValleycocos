@@ -1,4 +1,5 @@
-import { Button, HorizontalTextAlignment, Label, Node, Sprite, tween, Vec3 } from 'cc';
+import { Button, HorizontalTextAlignment, Label, Node, Sprite, tween, UITransform, Vec3 } from 'cc';
+import { AdaptManager } from '../core/AdaptManager';
 import { AudioManager } from '../core/AudioManager';
 import { GameState, PlotState } from '../core/GameState';
 import { GameData } from '../data/GameData';
@@ -19,6 +20,7 @@ export class PlotCard {
     private fertBadge: Node;
     private pestBadge: Node;
     private pestLbl: Label;
+    private timePill: Node;
     private timeLbl: Label;
     private readyBadge: Node;
     private progBar: { root: Node; setProgress: (r: number) => void };
@@ -47,21 +49,21 @@ export class PlotCard {
         btn.zoomScale = 0.94;
         this.root.on(Button.EventType.CLICK, () => this.onPressed());
 
-        const cropSize = compact ? 42 : 74;
+        const cropSize = compact ? 44 : 68;
         const cropNode = makeNode('Crop', cropSize, cropSize, this.root);
-        cropNode.setPosition(0, compact ? 4 : 6, 0);
+        cropNode.setPosition(0, compact ? 4 : 4, 0);
         this.cropSprite = cropNode.addComponent(Sprite);
         this.cropSprite.sizeMode = Sprite.SizeMode.CUSTOM;
 
-        this.lockNode = makeNode('LockPill', w - 12, compact ? 38 : 54, this.root);
-        drawBox(this.lockNode, w - 12, compact ? 38 : 54, '#FFF8E6E0', '#B87938', 8, 2);
-        const lockIcon = makeNode('LockIc', compact ? 14 : 18, compact ? 14 : 18, this.lockNode);
-        lockIcon.setPosition(0, compact ? 8 : 12, 0);
+        this.lockNode = makeNode('LockPill', w - 12, compact ? 40 : 56, this.root);
+        drawBox(this.lockNode, w - 12, compact ? 40 : 56, '#FFF9EDE6', '#B87938', 10, 2);
+        const lockIcon = makeNode('LockIc', compact ? 15 : 20, compact ? 15 : 20, this.lockNode);
+        lockIcon.setPosition(0, compact ? 9 : 12, 0);
         loadSprite(lockIcon.addComponent(Sprite), 'textures/svg/ui_lock');
-        this.lockCostLbl = makeLabel(this.lockNode, '', compact ? 10 : 12, UITheme.COL_WOOD_DARK, w - 16, 16, HorizontalTextAlignment.CENTER);
-        this.lockCostLbl.node.setPosition(0, compact ? -9 : -10, 0);
+        this.lockCostLbl = makeLabel(this.lockNode, '', compact ? 11 : 13, UITheme.COL_WOOD_DARK, w - 16, 18, HorizontalTextAlignment.CENTER);
+        this.lockCostLbl.node.setPosition(0, compact ? -10 : -11, 0);
 
-        this.emptyLbl = makeLabel(this.root, compact ? '+' : '+ 播种', compact ? 14 : 13, '#FFFDF6', w - 20, 24, HorizontalTextAlignment.CENTER);
+        this.emptyLbl = makeLabel(this.root, compact ? '+' : '+ 播种', compact ? 16 : 15, '#FFFDF6', w - 20, 26, HorizontalTextAlignment.CENTER);
 
         this.waterIcon = makeNode('WaterIc', compact ? 14 : 18, compact ? 14 : 18, this.root);
         this.waterIcon.setPosition(-w / 2 + 14, h / 2 - 14, 0);
@@ -76,9 +78,12 @@ export class PlotCard {
         this.pestBadge.setPosition(0, 0, 0);
         drawBox(this.pestBadge, compact ? 42 : 58, 18, '#B84A39', '#FFE0B2', 6, 1);
         this.pestLbl = makeLabel(this.pestBadge, '虫', 10, '#FFFFFF', compact ? 40 : 54, 16, HorizontalTextAlignment.CENTER);
+        this.pestBadge.active = false;
 
-        this.timeLbl = makeLabel(this.root, '', compact ? 10 : 11, '#FFF8E6', w - 14, 16, HorizontalTextAlignment.RIGHT);
-        this.timeLbl.node.setPosition(0, h / 2 - 12, 0);
+        this.timePill = makeNode('TimePill', compact ? 44 : 58, compact ? 16 : 20, this.root);
+        this.timePill.setPosition(w / 2 - (compact ? 26 : 36), h / 2 - (compact ? 12 : 14), 0);
+        drawBox(this.timePill, compact ? 44 : 58, compact ? 16 : 20, '#4A2C14D8', '#FFF4DC80', 8, 1);
+        this.timeLbl = makeLabel(this.timePill, '', compact ? 10 : 11, '#FFFDF5', compact ? 40 : 54, 16, HorizontalTextAlignment.CENTER);
 
         this.progBar = makeProgressBar(this.root, w - (compact ? 14 : 24), compact ? 6 : 8, compact ? '#56E8DF' : '#8CD95B');
         this.progBar.root.setPosition(0, -h / 2 + (compact ? 8 : 10), 0);
@@ -101,6 +106,7 @@ export class PlotCard {
     }
 
     private onPressed(): void {
+        AdaptManager.vibrateLight();
         tween(this.root)
             .to(0.06, { scale: new Vec3(1.06, 0.92, 1) })
             .to(0.07, { scale: new Vec3(0.97, 1.04, 1) })
@@ -156,7 +162,7 @@ export class PlotCard {
             this.lastAfford = -1;
             this.lastWatered = -1;
             this.lastFert = -1;
-            this.lastPest = '';
+            this.lastPest = '__reset__';
             this.applyStyle(p, tier);
         }
 
@@ -219,14 +225,14 @@ export class PlotCard {
         this.emptyLbl.node.active = p.unlocked && p.crop === '';
         this.cropSprite.node.active = p.unlocked && p.crop !== '';
         this.progBar.root.active = p.unlocked && p.crop !== '' && !p.ready;
-        this.timeLbl.node.active = p.unlocked && p.crop !== '' && !p.ready;
+        this.timePill.active = p.unlocked && p.crop !== '' && !p.ready;
         this.waterIcon.active = p.unlocked && p.crop !== '' && !p.ready && p.watered && this.mode !== 'chengnan';
         this.readyBadge.active = p.unlocked && p.crop !== '' && p.ready;
 
         if (!p.unlocked) {
             loadSprite(this.bgSprite, 'textures/ui_v2/plot_locked_wild');
             this.bgSprite.color = hexColor(this.mode === 'chengnan' ? '#C2F0F5' : '#FFFDF5');
-            drawBox(this.borderNode, this.root.getComponent('cc.UITransform')!.width, this.root.getComponent('cc.UITransform')!.height, '#00000000', '#A89070', 8, 1);
+            drawBox(this.borderNode, this.root.getComponent(UITransform)!.width, this.root.getComponent(UITransform)!.height, '#00000000', '#A89070', 8, 1);
             return;
         }
 
@@ -240,11 +246,17 @@ export class PlotCard {
             else this.bgSprite.color = hexColor(p.ready ? '#FFF8E0' : '#FFFFFF');
         }
 
-        const uiT = this.root.getComponent('cc.UITransform')!;
+        const uiT = this.root.getComponent(UITransform)!;
         const borderCol = p.ready ? '#FFE05C' : (tier === 2 ? '#C94A38' : (tier === 1 ? '#2D241E' : '#8C5A2B'));
         drawBox(this.borderNode, uiT.width, uiT.height, '#00000000', borderCol, 8, p.ready ? 3 : 2);
 
         if (p.crop !== '') {
+            const cdef = GameData.getCrop(p.crop);
+            if (this.mode === 'chengnan' && cdef) {
+                this.cropSprite.color = hexColor(cdef.col);
+            } else {
+                this.cropSprite.color = hexColor('#FFFFFF');
+            }
             if (p.ready) {
                 loadSprite(this.cropSprite, GameData.cropIconRes(p.crop, 2));
             } else {

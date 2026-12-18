@@ -9,22 +9,27 @@ import {
     KeyCode,
     Label,
     Layout,
+    Layers,
     Node,
     Sprite,
     tween,
     UIOpacity,
+    UITransform,
     Vec3,
 } from 'cc';
+import { AdaptManager } from './core/AdaptManager';
 import { AudioManager } from './core/AudioManager';
 import { GameState } from './core/GameState';
 import { GameData } from './data/GameData';
 import { StoryData, StoryScript } from './data/StoryData';
+import { FXLayer } from './ui/FXLayer';
 import { PanelController } from './ui/PanelController';
 import { PlotCard } from './ui/PlotCard';
 import { StoryDialogUI } from './ui/StoryDialogUI';
 import { TownStageUI } from './ui/TownStageUI';
 import {
     addBlocker,
+    destroyChildren,
     drawBox,
     loadSprite,
     makeButton,
@@ -34,31 +39,37 @@ import {
     makeScrollView,
     UITheme,
 } from './ui/UIHelper';
+import { ValleyBackground } from './ui/ValleyBackground';
 
 const { ccclass } = _decorator;
 
 @ccclass('Main')
 export class Main extends Component {
+    private valleyBg!: ValleyBackground;
+    private fxLayer!: FXLayer;
+    private goldPillNode!: Node;
     private goldLbl!: Label;
     private lvLbl!: Label;
     private xpBar!: { root: Node; setProgress: (r: number) => void };
     private dayWeatherLbl!: Label;
-    private speedBtn!: { label: Label };
-    private soundBtn!: { label: Label };
-    private mapPrevBtn!: { node: Node };
-    private mapNextBtn!: { node: Node };
-    private mapBtns: Map<string, { setStyle: (s: 'prime' | 'leaf' | 'water' | 'ghost' | 'danger', disabled?: boolean) => void; label: Label }> = new Map();
+    private speedBtn!: { node: Node; label: Label };
+    private soundBtn!: { node: Node; label: Label };
+    private bgmBtn!: { node: Node; label: Label };
+    private mapBtns: Map<string, { setStyle: (s: 'prime' | 'leaf' | 'water' | 'ghost' | 'danger', disabled?: boolean, keepClickable?: boolean) => void; label: Label }> = new Map();
 
     private drylandStage!: Node;
     private chengnanStage!: Node;
     private townStageUI!: TownStageUI;
 
-    private blockTabs: Array<{ setStyle: (s: 'prime' | 'leaf' | 'water' | 'ghost' | 'danger', disabled?: boolean) => void; label: Label }> = [];
+    private blockTabs: Array<{ setStyle: (s: 'prime' | 'leaf' | 'water' | 'ghost' | 'danger', disabled?: boolean, keepClickable?: boolean) => void; label: Label }> = [];
     private dryPlotCards: PlotCard[] = [];
     private paddyPlotCards: PlotCard[] = [];
     private strollerRow!: Node;
     private chengnanBeastRow!: Node;
+    private strollerNodes: Map<string, Node> = new Map();
 
+    private actionBar!: Node;
+    private hotbarPanel!: Node;
     private hotbarRow!: Node;
     private hintLbl!: Label;
     private waterAllBtn!: { node: Node };
@@ -80,11 +91,14 @@ export class Main extends Component {
     private liveTickAcc = 0;
 
     onLoad(): void {
+        this.node.layer = Layers.Enum.UI_2D;
+        AdaptManager.refresh();
         GameState.init();
         this.buildUI();
         this.connectSignals();
         input.on(Input.EventType.KEY_DOWN, this.onKeyDown, this);
         this.refreshAll();
+        this.valleyBg.setWeather(GameState.S.weather);
         if (!GameState.S.seenWelcome) {
             this.showWelcomeModal();
         } else {
@@ -94,10 +108,12 @@ export class Main extends Component {
 
     onDestroy(): void {
         input.off(Input.EventType.KEY_DOWN, this.onKeyDown, this);
+        GameState.clearAllListeners();
     }
 
     update(dt: number): void {
         GameState.tick(dt);
+        this.valleyBg.tick(dt);
         for (const p of this.dryPlotCards) p.tickAnim(dt);
         for (const p of this.paddyPlotCards) p.tickAnim(dt);
 
@@ -126,150 +142,164 @@ export class Main extends Component {
 
     private buildUI(): void {
         const root = this.node;
-        // Background
-        const bg = makeNode('BG', 1280, 720, root);
-        drawBox(bg, 1280, 720, UITheme.COL_BG, '#00000000', 0, 0);
+        const m = AdaptManager.metrics;
+        const visW = m.visibleW;
+        const visH = m.visibleH;
+        const topY = visH / 2 - m.topInset;
+        const botY = -visH / 2 + m.bottomInset;
 
-        // Top Bar (y = 328, h = 52)
-        const topBar = makeNode('TopBar', 1256, 52, root);
-        topBar.setPosition(0, 328, 0);
-        drawBox(topBar, 1256, 52, UITheme.COL_PANEL, UITheme.COL_WOOD, 12, 2, 2);
+        // Illustrated Weather-Reactive Valley Background
+        this.valleyBg = new ValleyBackground(root, visW, visH);
 
-        const titleLbl = makeLabel(topBar, '山海喵谷', 18, UITheme.COL_WOOD_DARK, 90, 32, HorizontalTextAlignment.LEFT);
-        titleLbl.node.setPosition(-570, 0, 0);
+        // Top Bar Row 1: Resources & Controls (704 x 50)
+        const topBar = makeNode('TopBar', 704, 50, root);
+        topBar.setPosition(0, topY - 25, 0);
+        drawBox(topBar, 704, 50, UITheme.COL_PANEL, UITheme.COL_WOOD, 14, 2, 2);
 
-        this.mapPrevBtn = makeButton(topBar, 28, 28, '◀', 'ghost', 12, () => {
-            AudioManager.playClick();
-            GameState.switchRegionStep(-1);
-        });
-        this.mapPrevBtn.node.setPosition(-498, 0, 0);
-
-        GameData.MAPS.forEach((m, idx) => {
-            const b = makeButton(topBar, 88, 30, m.n, 'ghost', 12, () => {
-                AudioManager.playClick();
-                GameState.setActiveRegion(m.id as 'dryland' | 'town' | 'chengnan');
-            });
-            b.node.setPosition(-434 + idx * 92, 0, 0);
-            this.mapBtns.set(m.id, b);
-        });
-
-        this.mapNextBtn = makeButton(topBar, 28, 28, '▶', 'ghost', 12, () => {
-            AudioManager.playClick();
-            GameState.switchRegionStep(1);
-        });
-        this.mapNextBtn.node.setPosition(-186, 0, 0);
-
-        // Gold pill
-        const goldPill = makeNode('GoldPill', 132, 32, topBar);
-        goldPill.setPosition(-88, 0, 0);
-        drawBox(goldPill, 132, 32, '#FFF1CC', UITheme.COL_GOLD, 10, 2);
-        const coinIc = makeNode('Coin', 20, 20, goldPill);
-        coinIc.setPosition(-48, 0, 0);
+        this.goldPillNode = makeNode('GoldPill', 142, 34, topBar);
+        this.goldPillNode.setPosition(-270, 0, 0);
+        drawBox(this.goldPillNode, 142, 34, '#FFF2CC', UITheme.COL_GOLD, 11, 2);
+        const coinIc = makeNode('Coin', 20, 20, this.goldPillNode);
+        coinIc.setPosition(-52, 0, 0);
         loadSprite(coinIc.addComponent(Sprite), 'textures/svg/ui_coin');
-        this.goldLbl = makeLabel(goldPill, '120', 14, UITheme.COL_WOOD_DARK, 86, 26, HorizontalTextAlignment.RIGHT);
-        this.goldLbl.node.setPosition(14, 0, 0);
+        this.goldLbl = makeLabel(this.goldPillNode, '120', 15, UITheme.COL_WOOD_DARK, 94, 26, HorizontalTextAlignment.RIGHT);
+        this.goldLbl.node.setPosition(16, 0, 0);
 
-        // Level & XP
-        const lvPill = makeNode('LvPill', 146, 32, topBar);
-        lvPill.setPosition(62, 0, 0);
-        drawBox(lvPill, 146, 32, UITheme.COL_CREAM, UITheme.COL_WOOD, 10, 1);
-        this.lvLbl = makeLabel(lvPill, 'Lv.1', 13, UITheme.COL_WOOD_DARK, 54, 24, HorizontalTextAlignment.LEFT);
-        this.lvLbl.node.setPosition(-40, 2, 0);
-        this.xpBar = makeProgressBar(lvPill, 72, 10, UITheme.COL_LEAF);
-        this.xpBar.root.setPosition(26, 0, 0);
+        const lvPill = makeNode('LvPill', 152, 34, topBar);
+        lvPill.setPosition(-114, 0, 0);
+        drawBox(lvPill, 152, 34, UITheme.COL_CREAM, UITheme.COL_WOOD, 11, 1);
+        this.lvLbl = makeLabel(lvPill, 'Lv.1', 14, UITheme.COL_WOOD_DARK, 54, 24, HorizontalTextAlignment.LEFT);
+        this.lvLbl.node.setPosition(-42, 1, 0);
+        this.xpBar = makeProgressBar(lvPill, 76, 10, UITheme.COL_LEAF);
+        this.xpBar.root.setPosition(28, 0, 0);
 
-        // Day & Weather
-        const dwNode = makeNode('DayWeather', 146, 32, topBar);
-        dwNode.setPosition(218, 0, 0);
-        drawBox(dwNode, 146, 32, UITheme.COL_CREAM, UITheme.COL_WOOD, 10, 1);
-        this.dayWeatherLbl = makeLabel(dwNode, '第1天 · 晴', 12, UITheme.COL_INK, 136, 24, HorizontalTextAlignment.CENTER);
+        const dwNode = makeNode('DayWeather', 136, 34, topBar);
+        dwNode.setPosition(38, 0, 0);
+        drawBox(dwNode, 136, 34, UITheme.COL_CREAM, UITheme.COL_WOOD, 11, 1);
+        this.dayWeatherLbl = makeLabel(dwNode, '第1天 · 晴', 12, UITheme.COL_INK, 128, 24, HorizontalTextAlignment.CENTER);
 
-        // Speed / Sound / Menu
-        this.speedBtn = makeButton(topBar, 52, 30, '1×', 'ghost', 12, () => {
+        this.speedBtn = makeButton(topBar, 46, 32, '1×', 'ghost', 12, () => {
             AudioManager.playClick();
             const cur = GameState.S.settings.speed;
             GameState.S.settings.speed = cur === 1 ? 2 : (cur === 2 ? 3 : 1);
             GameState.saveSoon();
             this.refreshTopLive();
         });
-        this.speedBtn.node.setPosition(332, 0, 0);
+        this.speedBtn.node.setPosition(136, 0, 0);
 
-        this.soundBtn = makeButton(topBar, 58, 30, '🔊开', 'ghost', 12, () => this.toggleSound());
-        this.soundBtn.node.setPosition(392, 0, 0);
+        this.soundBtn = makeButton(topBar, 48, 32, '🔊', 'ghost', 13, () => this.toggleSound());
+        this.soundBtn.node.setPosition(188, 0, 0);
 
-        const helpBtn = makeButton(topBar, 58, 30, '指南', 'ghost', 12, () => {
-            AudioManager.playClick();
-            this.showGuideModal();
-        });
-        helpBtn.node.setPosition(456, 0, 0);
+        this.bgmBtn = makeButton(topBar, 48, 32, '🎵', 'ghost', 13, () => this.toggleBgm());
+        this.bgmBtn.node.setPosition(240, 0, 0);
 
-        const menuBtn = makeButton(topBar, 72, 30, '菜单', 'prime', 12, () => {
+        const menuBtn = makeButton(topBar, 58, 32, '菜单', 'prime', 12, () => {
             AudioManager.playClick();
             this.showMenuModal();
         });
-        menuBtn.node.setPosition(528, 0, 0);
+        menuBtn.node.setPosition(306, 0, 0);
 
-        // Left Stage Area (x = -196, y = -2, w = 860, h = 582)
-        const stageW = 860;
-        const stageH = 582;
+        // Top Bar Row 2: Region Switcher (704 x 42)
+        const mapBar = makeNode('MapBar', 704, 42, root);
+        mapBar.setPosition(0, topY - 76, 0);
+        drawBox(mapBar, 704, 42, '#FFF9EEEC', UITheme.COL_WOOD, 12, 2, 2);
+
+        const mapPrevBtn = makeButton(mapBar, 38, 32, '◀', 'ghost', 13, () => {
+            AudioManager.playClick();
+            GameState.switchRegionStep(-1);
+        });
+        mapPrevBtn.node.setPosition(-322, 0, 0);
+
+        GameData.MAPS.forEach((mp, idx) => {
+            const b = makeButton(mapBar, 190, 32, mp.n, 'ghost', 14, () => {
+                AudioManager.playClick();
+                GameState.setActiveRegion(mp.id as 'dryland' | 'town' | 'chengnan');
+            });
+            b.node.setPosition(-198 + idx * 198, 0, 0);
+            this.mapBtns.set(mp.id, b);
+        });
+
+        const mapNextBtn = makeButton(mapBar, 38, 32, '▶', 'ghost', 13, () => {
+            AudioManager.playClick();
+            GameState.switchRegionStep(1);
+        });
+        mapNextBtn.node.setPosition(322, 0, 0);
+
+        // Bottom Controls Layout Calculation
+        const navY = botY + 33;
+        const actionY = navY + 62;
+        const hotbarY = navY + 112;
+        const hintY = navY + 148;
+
+        const stageTop = topY - 104;
+        const stageBot = hintY + 16;
+        const stageW = 704;
+        const stageH = Math.max(520, stageTop - stageBot);
+        const stageCenterY = (stageTop + stageBot) / 2;
+
+        // Center Stage Card
         const stageRoot = makeNode('StageRoot', stageW, stageH, root);
-        stageRoot.setPosition(-198, -2, 0);
-        drawBox(stageRoot, stageW, stageH, '#F9EEDB', UITheme.COL_WOOD, 14, 2, 3);
+        stageRoot.setPosition(0, stageCenterY, 0);
+        drawBox(stageRoot, stageW, stageH, '#FFF9EEF0', UITheme.COL_WOOD, 18, 2, 3);
 
         this.buildDrylandStage(stageRoot, stageW, stageH);
         this.townStageUI = new TownStageUI(stageRoot, stageW - 12, stageH - 12);
         this.buildChengnanStage(stageRoot, stageW, stageH);
 
-        // Bottom Bar (x = -198, y = -324, w = 860, h = 56)
-        const botBar = makeNode('BottomBar', stageW, 54, root);
-        botBar.setPosition(-198, -324, 0);
-        drawBox(botBar, stageW, 54, UITheme.COL_PANEL, UITheme.COL_WOOD, 12, 2, 2);
+        // Hint Label
+        this.hintLbl = makeLabel(root, '', 13, UITheme.COL_WOOD_DARK, 688, 24, HorizontalTextAlignment.CENTER);
+        this.hintLbl.node.setPosition(0, hintY, 0);
 
-        this.hotbarRow = makeNode('Hotbar', 510, 40, botBar);
-        this.hotbarRow.setPosition(-160, 0, 0);
+        // Seed Hotbar
+        this.hotbarPanel = makeNode('HotbarPanel', 704, 46, root);
+        this.hotbarPanel.setPosition(0, hotbarY, 0);
+        drawBox(this.hotbarPanel, 704, 46, UITheme.COL_PANEL, UITheme.COL_WOOD, 12, 2);
+        this.hotbarRow = makeNode('HotbarRow', 690, 38, this.hotbarPanel);
         const hl = this.hotbarRow.addComponent(Layout);
         hl.type = Layout.Type.HORIZONTAL;
         hl.spacingX = 6;
 
-        this.waterAllBtn = makeButton(botBar, 88, 34, '浇水(W)', 'water', 11, () => this.onWaterAllPressed());
-        this.waterAllBtn.node.setPosition(148, 0, 0);
+        // Quick Action Bar
+        this.actionBar = makeNode('ActionBar', 704, 48, root);
+        this.actionBar.setPosition(0, actionY, 0);
+        const al = this.actionBar.addComponent(Layout);
+        al.type = Layout.Type.HORIZONTAL;
+        al.spacingX = 12;
 
-        this.fertAllBtn = makeButton(botBar, 88, 34, '施肥(F)', 'leaf', 11, () => GameState.fertilizeAll());
-        this.fertAllBtn.node.setPosition(242, 0, 0);
+        this.waterAllBtn = makeButton(this.actionBar, 224, 42, '💧 浇水 (W)', 'water', 14, () => this.onWaterAllPressed());
+        this.fertAllBtn = makeButton(this.actionBar, 224, 42, '🌿 施肥 (F)', 'leaf', 14, () => GameState.fertilizeAll());
+        this.harvestAllBtn = makeButton(this.actionBar, 224, 42, '🌾 收获 (H)', 'prime', 14, () => this.onHarvestAllPressed());
 
-        this.harvestAllBtn = makeButton(botBar, 88, 34, '收获(H)', 'prime', 11, () => this.onHarvestAllPressed());
-        this.harvestAllBtn.node.setPosition(336, 0, 0);
+        // Bottom Navigation + Slide-up Drawer
+        const drawerH = Math.min(760, Math.round(visH * 0.60));
+        this.panelCtrl = new PanelController(root, visW, visH, navY, drawerH);
 
-        this.hintLbl = makeLabel(stageRoot, '', 12, UITheme.COL_INKS, stageW - 24, 20, HorizontalTextAlignment.CENTER);
-        this.hintLbl.node.setPosition(0, -stageH / 2 + 16, 0);
-
-        // Right Panel (x = 434, y = -28, w = 382, h = 640)
-        this.panelCtrl = new PanelController(root, 382, 646);
-        this.panelCtrl.root.setPosition(436, -29, 0);
+        // FX Layer (Particles, Flying Coins, Speech Bubbles)
+        this.fxLayer = new FXLayer(root, visW, visH);
 
         // Banner
-        this.bannerNode = makeNode('Banner', 540, 68, root);
-        this.bannerNode.setPosition(0, 240, 0);
-        drawBox(this.bannerNode, 540, 68, '#FFF7E0', UITheme.COL_GOLD, 12, 3, 3);
-        this.bannerTitleLbl = makeLabel(this.bannerNode, '', 16, UITheme.COL_WOOD_DARK, 510, 24, HorizontalTextAlignment.CENTER);
-        this.bannerTitleLbl.node.setPosition(0, 14, 0);
-        this.bannerSubLbl = makeLabel(this.bannerNode, '', 12, UITheme.COL_INKS, 510, 22, HorizontalTextAlignment.CENTER);
-        this.bannerSubLbl.node.setPosition(0, -14, 0);
+        this.bannerNode = makeNode('Banner', 620, 76, root);
+        this.bannerNode.setPosition(0, topY - 148, 0);
+        drawBox(this.bannerNode, 620, 76, '#FFF8E2', UITheme.COL_GOLD, 16, 3, 3);
+        this.bannerTitleLbl = makeLabel(this.bannerNode, '', 18, UITheme.COL_WOOD_DARK, 580, 26, HorizontalTextAlignment.CENTER);
+        this.bannerTitleLbl.node.setPosition(0, 15, 0);
+        this.bannerSubLbl = makeLabel(this.bannerNode, '', 13, UITheme.COL_INKS, 580, 24, HorizontalTextAlignment.CENTER);
+        this.bannerSubLbl.node.setPosition(0, -15, 0);
         this.bannerNode.active = false;
 
         // Toast Layer
-        this.toastLayer = makeNode('ToastLayer', 520, 260, root);
-        this.toastLayer.setPosition(-198, 220, 0);
+        this.toastLayer = makeNode('ToastLayer', 620, 240, root);
+        this.toastLayer.setPosition(0, topY - 150, 0);
 
         // Modal Layer
-        this.modalLayer = makeNode('ModalLayer', 1280, 720, root);
+        this.modalLayer = makeNode('ModalLayer', visW, visH, root);
         addBlocker(this.modalLayer);
-        drawBox(this.modalLayer, 1280, 720, '#1A0F06B8', '#00000000', 0, 0);
-        this.modalCard = makeNode('ModalCard', 520, 400, this.modalLayer);
+        drawBox(this.modalLayer, visW, visH, '#26170AB0', '#00000000', 0, 0);
+        this.modalCard = makeNode('ModalCard', 600, 420, this.modalLayer);
         this.modalLayer.active = false;
 
         // Story Dialog
-        this.storyDialog = new StoryDialogUI(root, (tag) => {
+        this.storyDialog = new StoryDialogUI(root, visW, visH, (tag) => {
             GameState.completeStoryTag(tag);
             this.refreshAll();
         });
@@ -278,15 +308,15 @@ export class Main extends Component {
     private buildDrylandStage(parent: Node, w: number, h: number): void {
         this.drylandStage = makeNode('DrylandStage', w, h, parent);
 
-        // 6-Block Selector Bar at top of stage
-        const blockBar = makeNode('BlockBar', w - 24, 40, this.drylandStage);
-        blockBar.setPosition(0, h / 2 - 28, 0);
-        const bl = blockBar.addComponent(Layout);
-        bl.type = Layout.Type.HORIZONTAL;
-        bl.spacingX = 8;
-
+        // 6-Block Selector (2 rows x 3 cols)
+        const blockW = 218;
+        const blockH = 34;
         for (let bi = 0; bi < GameData.BLOCK_COUNT; bi++) {
-            const btn = makeButton(blockBar, 130, 32, `第${bi + 1}大格`, 'ghost', 12, () => {
+            const col = bi % 3;
+            const row = Math.floor(bi / 3);
+            const x = -(blockW + 10) + col * (blockW + 10);
+            const y = h / 2 - 26 - row * 40;
+            const btn = makeButton(this.drylandStage, blockW, blockH, `第${bi + 1}大格`, 'ghost', 13, () => {
                 AudioManager.playClick();
                 if (!GameState.S.blocks[bi].unlocked) {
                     GameState.unlockBlock(bi);
@@ -294,79 +324,124 @@ export class Main extends Component {
                     GameState.setActiveBlock(bi);
                 }
             });
+            btn.node.setPosition(x, y, 0);
             this.blockTabs.push(btn);
         }
 
-        // 3 rows x 4 cols plot grid
-        const plotW = 186;
-        const plotH = 124;
+        // 3 cols x 4 rows plot grid
+        const plotW = 212;
+        const availH = Math.max(400, h - 184);
         const gapX = 14;
-        const gapY = 12;
+        const gapY = 10;
+        const plotH = Math.min(154, Math.floor((availH - gapY * 3) / 4));
+        const gridTopY = h / 2 - 96 - plotH / 2;
+
         for (let i = 0; i < GameData.PLOTS_PER_BLOCK; i++) {
-            const col = i % 4;
-            const row = Math.floor(i / 4);
-            const x = -(1.5 * (plotW + gapX)) + col * (plotW + gapX);
-            const y = 114 - row * (plotH + gapY);
+            const col = i % 3;
+            const row = Math.floor(i / 3);
+            const x = -(plotW + gapX) + col * (plotW + gapX);
+            const y = gridTopY - row * (plotH + gapY);
             const card = new PlotCard(this.drylandStage, i, 'dryland', plotW, plotH);
             card.root.setPosition(x, y, 0);
             this.dryPlotCards.push(card);
         }
 
         // Strolling Beasts & Home Visitors Bar
-        this.strollerRow = makeNode('StrollerRow', w - 24, 72, this.drylandStage);
-        this.strollerRow.setPosition(0, -h / 2 + 64, 0);
+        this.strollerRow = makeNode('StrollerRow', w - 20, 68, this.drylandStage);
+        this.strollerRow.setPosition(0, -h / 2 + 42, 0);
         const sl = this.strollerRow.addComponent(Layout);
         sl.type = Layout.Type.HORIZONTAL;
-        sl.spacingX = 10;
+        sl.spacingX = 8;
     }
 
     private buildChengnanStage(parent: Node, w: number, h: number): void {
         this.chengnanStage = makeNode('ChengnanStage', w, h, parent);
 
-        const hdr = makeLabel(this.chengnanStage, '城南荒田 · 36 块水田生态（天然润泽免浇水）', 14, UITheme.COL_WATER_DARK, 540, 26, HorizontalTextAlignment.LEFT);
-        hdr.node.setPosition(-140, h / 2 - 26, 0);
+        const hdr = makeLabel(this.chengnanStage, '城南荒田 · 36 块水田生态（天然润泽免浇水）', 15, UITheme.COL_WATER_DARK, w - 24, 28, HorizontalTextAlignment.CENTER);
+        hdr.node.setPosition(0, h / 2 - 22, 0);
 
-        const plotW = 124;
-        const plotH = 70;
-        const gapX = 10;
+        const plotW = 104;
+        const gapX = 8;
         const gapY = 8;
+        const availH = Math.max(380, h - 116);
+        const plotH = Math.min(106, Math.floor((availH - gapY * 5) / 6));
+        const gridTopY = h / 2 - 48 - plotH / 2;
+
         for (let i = 0; i < GameData.PADDY_PLOT_COUNT; i++) {
             const col = i % 6;
             const row = Math.floor(i / 6);
             const x = -(2.5 * (plotW + gapX)) + col * (plotW + gapX);
-            const y = 200 - row * (plotH + gapY);
+            const y = gridTopY - row * (plotH + gapY);
             const card = new PlotCard(this.chengnanStage, i, 'chengnan', plotW, plotH);
             card.root.setPosition(x, y, 0);
             this.paddyPlotCards.push(card);
         }
 
-        this.chengnanBeastRow = makeNode('ChengnanBeasts', w - 24, 52, this.chengnanStage);
-        this.chengnanBeastRow.setPosition(0, -h / 2 + 52, 0);
+        this.chengnanBeastRow = makeNode('ChengnanBeasts', w - 20, 52, this.chengnanStage);
+        this.chengnanBeastRow.setPosition(0, -h / 2 + 34, 0);
         const cl = this.chengnanBeastRow.addComponent(Layout);
         cl.type = Layout.Type.HORIZONTAL;
         cl.spacingX = 10;
+    }
+
+    private resolveWorldPos(hint: string): Vec3 {
+        if (hint.startsWith('plot:')) {
+            const idx = parseInt(hint.slice(5), 10);
+            const card = this.dryPlotCards[idx];
+            if (card) return card.root.worldPosition.clone();
+        } else if (hint.startsWith('paddy:')) {
+            const idx = parseInt(hint.slice(6), 10);
+            const card = this.paddyPlotCards[idx];
+            if (card) return card.root.worldPosition.clone();
+        } else if (hint.startsWith('beast:')) {
+            const bid = hint.slice(6);
+            const node = this.strollerNodes.get(bid);
+            if (node && node.isValid) return node.worldPosition.clone();
+        } else if (hint === 'gold') {
+            return this.goldPillNode.worldPosition.clone();
+        }
+        return this.node.worldPosition.clone();
     }
 
     private connectSignals(): void {
         GameState.on('state_changed', () => this.refreshAll());
         GameState.on('region_changed', () => this.refreshAll());
         GameState.on('block_changed', () => this.refreshAll());
-        GameState.on('weather_changed', () => this.refreshTopLive());
+        GameState.on('weather_changed', (w: string) => {
+            this.valleyBg.setWeather(w);
+            this.refreshTopLive();
+        });
         GameState.on('plot_updated', (idx: number) => this.dryPlotCards[idx]?.refresh());
         GameState.on('paddy_plot_updated', (idx: number) => this.paddyPlotCards[idx]?.refresh());
         GameState.on('toast_requested', (msg: string, kind: string) => this.showToast(msg, kind));
         GameState.on('banner_requested', (title: string, sub: string) => this.showBanner(title, sub));
         GameState.on('floater_requested', (hint: string, text: string, kind: string) => this.showFloater(hint, text, kind));
+        GameState.on('burst_requested', (hint: string, col: string, cnt: number) => {
+            this.fxLayer.spawnBurst(this.resolveWorldPos(hint), col, cnt);
+        });
+        GameState.on('fly_coin_requested', (hint: string, cnt: number) => {
+            const from = hint === 'panel' ? this.panelCtrl.navRoot.worldPosition.clone() : this.resolveWorldPos(hint);
+            this.fxLayer.spawnFlyCoins(from, this.goldPillNode.worldPosition.clone(), cnt);
+        });
+        GameState.on('confetti_requested', (cnt: number) => this.fxLayer.spawnConfetti(cnt));
+        GameState.on('beast_pop_requested', (bid: string) => {
+            const n = this.strollerNodes.get(bid);
+            if (n && n.isValid) {
+                tween(n).to(0.08, { scale: new Vec3(1.12, 1.12, 1) }).to(0.1, { scale: new Vec3(1, 1, 1) }).start();
+            }
+        });
         GameState.on('story_dialog_requested', (script: StoryScript, tag: string) => this.storyDialog.startScript(script, tag));
         GameState.on('gift_picker_requested', (hid: string) => this.showGiftPickerModal(hid));
         GameState.on('game_won', () => this.showWinModal());
         GameState.on('beast_bubble_requested', (bid: string, text: string) => {
             const b = GameData.getBeast(bid);
-            this.showToast(`${b ? b.n : bid}：「${text}」`, 'info');
+            const wp = this.resolveWorldPos('beast:' + bid);
+            this.fxLayer.showSpeechBubble(wp, b ? b.n : bid, text);
         });
         GameState.on('partner_bubble_requested', (hid: string, text: string) => {
             const name = hid === 'chen_qianqian' ? '陈芊芊' : '青禾';
-            this.showToast(`${name}：「${text}」`, 'info');
+            const wp = this.resolveWorldPos('beast:' + hid);
+            this.fxLayer.showSpeechBubble(wp, name, text);
         });
     }
 
@@ -378,9 +453,10 @@ export class Main extends Component {
         const need = GameData.xpNeed(lv);
         this.xpBar.setProgress(lv >= GameData.MAX_LEVEL ? 1 : GameState.S.xp / Math.max(1, need));
         const wdef = GameData.WEATHER_DEFS[GameState.S.weather] || GameData.WEATHER_DEFS.sunny;
-        this.dayWeatherLbl.string = `第${GameState.S.day}天 · ${wdef.icon} (${wdef.short})`;
+        this.dayWeatherLbl.string = `第${GameState.S.day}天 · ${wdef.icon}`;
         this.speedBtn.label.string = `${GameState.S.settings.speed}×`;
-        this.soundBtn.label.string = GameState.S.settings.sound ? '🔊开' : '🔇关';
+        this.soundBtn.label.string = GameState.S.settings.sound ? '🔊' : '🔇';
+        this.bgmBtn.label.string = AudioManager.bgmEnabled ? '🎵' : '🔕';
     }
 
     private refreshAll(): void {
@@ -392,8 +468,8 @@ export class Main extends Component {
             const btn = this.mapBtns.get(m.id);
             if (!btn) continue;
             const unlk = GameState.isRegionUnlocked(m.id);
-            btn.label.string = unlk ? m.n : `${m.n}(${m.unlock})`;
-            btn.setStyle(m.id === reg ? 'prime' : 'ghost', !unlk);
+            btn.label.string = unlk ? m.n : `${m.n}(Lv.${m.unlock})`;
+            btn.setStyle(m.id === reg ? 'prime' : 'ghost', !unlk, !unlk);
         }
 
         this.drylandStage.active = reg === 'dryland';
@@ -422,7 +498,7 @@ export class Main extends Component {
             const info = GameState.getBlockInfo(bi);
             const btn = this.blockTabs[bi];
             if (!info.unlocked) {
-                btn.label.string = `锁·${GameData.fmtNum(GameData.BLOCK_COSTS[bi])}`;
+                btn.label.string = `锁 · ${GameData.fmtNum(GameData.BLOCK_COSTS[bi])}金`;
                 btn.setStyle('ghost', false);
             } else {
                 const tShort = GameData.SOIL_TIERS[info.soil_tier].short;
@@ -434,51 +510,61 @@ export class Main extends Component {
     }
 
     private refreshStrollers(): void {
-        this.strollerRow.removeAllChildren();
+        destroyChildren(this.strollerRow);
+        this.strollerNodes.clear();
         const beasts = GameState.getOwnedBeasts().filter((b) => b.habitat === 'dryland');
         for (const b of beasts) {
-            const card = makeButton(this.strollerRow, 118, 56, `${b.n}\n轻戳互动`, 'ghost', 11, () => GameState.petBeast(b.id));
-            const ic = makeNode('Ic', 28, 28, card.node);
-            ic.setPosition(-38, 0, 0);
+            const card = makeButton(this.strollerRow, 114, 58, `${b.n}\n轻戳`, 'ghost', 12, () => GameState.petBeast(b.id));
+            const ic = makeNode('Ic', 30, 30, card.node);
+            ic.setPosition(-34, 0, 0);
             loadSprite(ic.addComponent(Sprite), GameData.beastIconRes(b.id));
-            card.label.node.setPosition(16, 0, 0);
+            card.label.node.setPosition(18, 0, 0);
+            this.strollerNodes.set(b.id, card.node);
         }
 
         const visitors = GameState.getActiveHomeVisitors();
         for (const hid of visitors) {
             const name = hid === 'chen_qianqian' ? '陈芊芊' : '青禾';
-            makeButton(this.strollerRow, 118, 56, `${name}\n院中叙话`, 'leaf', 11, () => {
+            const card = makeButton(this.strollerRow, 114, 58, `${name}\n叙话`, 'leaf', 12, () => {
                 AudioManager.playClick();
                 GameState.interactHeroineAtHome(hid);
             });
+            this.strollerNodes.set(hid, card.node);
         }
     }
 
     private refreshChengnanBeasts(): void {
-        this.chengnanBeastRow.removeAllChildren();
+        destroyChildren(this.chengnanBeastRow);
         const beasts = GameState.getOwnedBeasts().filter((b) => b.habitat === 'paddy');
         for (const b of beasts) {
-            makeButton(this.chengnanBeastRow, 120, 38, `${b.n} · 轻戳`, 'water', 11, () => GameState.petBeast(b.id));
+            const card = makeButton(this.chengnanBeastRow, 140, 40, `${b.n} · 轻戳`, 'water', 13, () => GameState.petBeast(b.id));
+            this.strollerNodes.set(b.id, card.node);
         }
     }
 
     private refreshHotbar(): void {
-        this.hotbarRow.removeAllChildren();
+        destroyChildren(this.hotbarRow);
         const reg = GameState.S.active_region;
+        const isTown = reg === 'town';
+        this.hotbarPanel.active = !isTown;
+        this.actionBar.active = !isTown;
+        this.hintLbl.node.active = !isTown;
+        if (isTown) return;
+
         this.waterAllBtn.node.active = reg === 'dryland';
         this.fertAllBtn.node.active = reg === 'dryland' && GameState.S.level >= GameData.FERTILIZER_UNLOCK_LEVEL;
-        this.harvestAllBtn.node.active = reg !== 'town';
-        if (reg === 'town') return;
+        this.harvestAllBtn.node.active = true;
 
         const crops = GameData.getCropsByTerrain(reg === 'chengnan' ? 'water' : 'dryland');
         const selKey = reg === 'chengnan' ? 'sel_water' : 'sel';
         const curSel = GameState.S[selKey];
+        const pillW = reg === 'chengnan' ? 162 : 108;
 
         crops.forEach((c, idx) => {
             const unlk = GameState.S.level >= c.unlock;
             const cnt = GameState.S.seeds[c.id] || 0;
             const txt = unlk ? `${idx + 1}.${c.n}(${cnt})` : `Lv.${c.unlock}`;
-            const b = makeButton(this.hotbarRow, 80, 34, txt, c.id === curSel ? 'prime' : 'ghost', 10, () => {
+            const b = makeButton(this.hotbarRow, pillW, 36, txt, c.id === curSel ? 'prime' : 'ghost', 12, () => {
                 if (!unlk) {
                     GameState.emit('toast_requested', `Lv.${c.unlock} 解锁「${c.n}」`, 'warn');
                     return;
@@ -487,7 +573,7 @@ export class Main extends Component {
                 AudioManager.playClick();
                 this.refreshHotbar();
             });
-            if (!unlk) b.setStyle('ghost', true);
+            if (!unlk) b.setStyle('ghost', true, true);
         });
     }
 
@@ -507,11 +593,22 @@ export class Main extends Component {
         this.refreshTopLive();
     }
 
+    private toggleBgm(): void {
+        AudioManager.setBgmEnabled(!AudioManager.bgmEnabled);
+        this.refreshTopLive();
+    }
+
     private onKeyDown(ev: EventKeyboard): void {
         if (this.storyDialog.visible) return;
-        if (ev.keyCode === KeyCode.ESCAPE && this.modalLayer.active && this.modalDismissible) {
-            this.closeModal();
-            return;
+        if (ev.keyCode === KeyCode.ESCAPE) {
+            if (this.modalLayer.active && this.modalDismissible) {
+                this.closeModal();
+                return;
+            }
+            if (this.panelCtrl.isOpen) {
+                this.panelCtrl.close();
+                return;
+            }
         }
         if (this.modalLayer.active) return;
 
@@ -546,17 +643,19 @@ export class Main extends Component {
 
     private showToast(msg: string, kind = 'info'): void {
         if (this.toastLayer.children.length >= 4) {
-            this.toastLayer.children[0].destroy();
+            const oldest = this.toastLayer.children[0];
+            oldest.removeFromParent();
+            if (oldest.isValid) oldest.destroy();
         }
-        const bgHex = kind === 'ok' ? '#3B7A37' : (kind === 'warn' ? '#B86A22' : (kind === 'bad' ? '#A83226' : '#5A3412'));
-        const tNode = makeNode('Toast', 480, 34, this.toastLayer);
+        const bgHex = kind === 'ok' ? '#498A45' : (kind === 'warn' ? '#C4772C' : (kind === 'bad' ? '#B84032' : '#6A4423'));
+        const tNode = makeNode('Toast', 580, 38, this.toastLayer);
         const idx = this.toastLayer.children.length - 1;
-        tNode.setPosition(0, -idx * 40, 0);
-        drawBox(tNode, 480, 34, bgHex, '#FFF0D0', 10, 1);
-        makeLabel(tNode, msg, 12, '#FFFFFF', 460, 28, HorizontalTextAlignment.CENTER);
+        tNode.setPosition(0, -idx * 44, 0);
+        drawBox(tNode, 580, 38, bgHex, '#FFF4DC', 14, 1);
+        makeLabel(tNode, msg, 14, '#FFFFFF', 550, 30, HorizontalTextAlignment.CENTER);
         const op = tNode.addComponent(UIOpacity);
         op.opacity = 255;
-        tween(op).delay(2.0).to(0.45, { opacity: 0 }).call(() => tNode.destroy()).start();
+        tween(op).delay(2.0).to(0.45, { opacity: 0 }).call(() => { if (tNode.isValid) tNode.destroy(); }).start();
     }
 
     private showBanner(title: string, sub: string): void {
@@ -567,151 +666,145 @@ export class Main extends Component {
     }
 
     private showFloater(hint: string, text: string, kind: string): void {
-        let pos = new Vec3(-198, 20, 0);
-        if (hint.startsWith('plot:')) {
-            const idx = parseInt(hint.slice(5), 10);
-            const card = this.dryPlotCards[idx];
-            if (card) pos = card.root.worldPosition.clone();
-        } else if (hint.startsWith('paddy:')) {
-            const idx = parseInt(hint.slice(6), 10);
-            const card = this.paddyPlotCards[idx];
-            if (card) pos = card.root.worldPosition.clone();
-        }
-        const fn = makeNode('Floater', 180, 28, this.node);
-        if (hint.startsWith('plot:') || hint.startsWith('paddy:')) fn.setWorldPosition(pos);
-        else fn.setPosition(pos);
+        const pos = this.resolveWorldPos(hint);
+        const fn = makeNode('Floater', 200, 32, this.node);
+        fn.setWorldPosition(pos);
         const col = kind === 'crit' ? '#D97706' : (kind === 'water' ? '#0284C7' : '#2E7D32');
-        makeLabel(fn, text, 14, col, 180, 26, HorizontalTextAlignment.CENTER);
+        makeLabel(fn, text, 16, col, 200, 28, HorizontalTextAlignment.CENTER);
         const op = fn.addComponent(UIOpacity);
-        tween(fn).by(0.85, { position: new Vec3(0, 42, 0) }).start();
-        tween(op).delay(0.35).to(0.5, { opacity: 0 }).call(() => fn.destroy()).start();
+        tween(fn).by(0.85, { position: new Vec3(0, 46, 0) }).start();
+        tween(op).delay(0.35).to(0.5, { opacity: 0 }).call(() => { if (fn.isValid) fn.destroy(); }).start();
     }
 
     private openModal(w: number, h: number, dismissible = true): Node {
         this.modalDismissible = dismissible;
-        this.modalCard.removeAllChildren();
-        this.modalCard.getComponent('cc.UITransform')!.setContentSize(w, h);
-        drawBox(this.modalCard, w, h, UITheme.COL_PANEL, UITheme.COL_WOOD, 16, 3, 4);
+        destroyChildren(this.modalCard);
+        this.modalCard.getComponent(UITransform)!.setContentSize(w, h);
+        drawBox(this.modalCard, w, h, UITheme.COL_PANEL, UITheme.COL_WOOD, 20, 3, 4);
         this.modalLayer.active = true;
+        this.modalCard.setScale(new Vec3(0.92, 0.92, 1));
+        tween(this.modalCard).to(0.14, { scale: new Vec3(1, 1, 1) }, { easing: 'backOut' }).start();
         return this.modalCard;
     }
 
     private closeModal(): void {
         this.modalLayer.active = false;
-        this.modalCard.removeAllChildren();
+        destroyChildren(this.modalCard);
     }
 
     private showWelcomeModal(): void {
-        const card = this.openModal(520, 340, false);
-        makeLabel(card, '欢迎来到 · 山海喵谷', 20, UITheme.COL_WOOD_DARK, 460, 32, HorizontalTextAlignment.CENTER).node.setPosition(0, 124, 0);
+        const card = this.openModal(620, 420, false);
+        makeLabel(card, '欢迎来到 · 山海喵谷', 24, UITheme.COL_WOOD_DARK, 560, 36, HorizontalTextAlignment.CENTER).node.setPosition(0, 156, 0);
         const body = '在这座温暖治愈的山海小谷里：\n• 开垦灵田、种植山海灵草，随晴阴雨天照料田地\n• 建造工坊炼丹酿造，收益翻倍\n• 领养腓腓、当康、耳鼠、毕方、九尾狐等山海异兽\n• Lv.6 解锁灵谷镇，结识陈芊芊与青禾，Lv.7 解锁城南 36 块水田！';
-        makeLabel(card, body, 13, UITheme.COL_INK, 460, 160, HorizontalTextAlignment.LEFT, true).node.setPosition(0, 18, 0);
-        makeButton(card, 180, 42, '踏入山海喵谷', 'prime', 15, () => {
+        makeLabel(card, body, 16, UITheme.COL_INK, 550, 200, HorizontalTextAlignment.LEFT, true).node.setPosition(0, 18, 0);
+        makeButton(card, 240, 48, '踏入山海喵谷', 'prime', 17, () => {
             AudioManager.playClick();
             GameState.S.seenWelcome = true;
             GameState.saveSoon();
             this.closeModal();
             GameState.triggerPrologueIfNeeded();
-        }).node.setPosition(0, -118, 0);
+        }).node.setPosition(0, -148, 0);
     }
 
     private showMenuModal(): void {
-        const card = this.openModal(400, 320, true);
-        makeLabel(card, '山海菜单', 18, UITheme.COL_WOOD_DARK, 340, 28, HorizontalTextAlignment.CENTER).node.setPosition(0, 124, 0);
-        makeButton(card, 260, 38, '🎁 兑换码（测试补币）', 'prime', 13, () => this.showRedeemModal()).node.setPosition(0, 62, 0);
-        makeButton(card, 260, 38, '📖 玩法指南与快捷键', 'ghost', 13, () => this.showGuideModal()).node.setPosition(0, 12, 0);
-        makeButton(card, 260, 38, '💾 立即保存进度', 'leaf', 13, () => {
+        const card = this.openModal(520, 400, true);
+        makeLabel(card, '山海菜单', 22, UITheme.COL_WOOD_DARK, 460, 32, HorizontalTextAlignment.CENTER).node.setPosition(0, 156, 0);
+        makeButton(card, 340, 44, '🎁 兑换码（测试补币）', 'prime', 15, () => this.showRedeemModal()).node.setPosition(0, 86, 0);
+        makeButton(card, 340, 44, '📖 玩法指南与快捷键', 'ghost', 15, () => this.showGuideModal()).node.setPosition(0, 26, 0);
+        makeButton(card, 340, 44, '💾 立即保存进度', 'leaf', 15, () => {
             GameState.saveGame();
             GameState.emit('toast_requested', '进度已保存', 'ok');
             this.closeModal();
-        }).node.setPosition(0, -38, 0);
-        makeButton(card, 260, 38, '🔄 重置山谷存档', 'danger', 13, () => this.showConfirmRestartModal()).node.setPosition(0, -88, 0);
-        makeButton(card, 140, 32, '关闭', 'ghost', 12, () => this.closeModal()).node.setPosition(0, -132, 0);
+        }).node.setPosition(0, -34, 0);
+        makeButton(card, 340, 44, '🔄 重置山谷存档', 'danger', 15, () => this.showConfirmRestartModal()).node.setPosition(0, -94, 0);
+        makeButton(card, 180, 38, '关闭', 'ghost', 14, () => this.closeModal()).node.setPosition(0, -156, 0);
     }
 
     private showRedeemModal(): void {
-        const card = this.openModal(440, 280, true);
-        makeLabel(card, '输入兑换码', 18, UITheme.COL_WOOD_DARK, 380, 28, HorizontalTextAlignment.CENTER).node.setPosition(0, 102, 0);
-        makeLabel(card, '可用测试码：TESTGOLD (+1万) / MIAO666 (+1千) / VIP2026 (+2万)', 11, UITheme.COL_INKS, 400, 24, HorizontalTextAlignment.CENTER).node.setPosition(0, 66, 0);
+        const card = this.openModal(560, 340, true);
+        makeLabel(card, '输入兑换码', 22, UITheme.COL_WOOD_DARK, 500, 32, HorizontalTextAlignment.CENTER).node.setPosition(0, 126, 0);
+        makeLabel(card, '可用测试码：TESTGOLD (+1万) / MIAO666 (+1千) / VIP2026 (+2万)', 13, UITheme.COL_INKS, 520, 26, HorizontalTextAlignment.CENTER).node.setPosition(0, 82, 0);
 
-        const ebBg = makeNode('EditBg', 300, 38, card);
-        ebBg.setPosition(0, 18, 0);
-        drawBox(ebBg, 300, 38, '#FFFFFF', UITheme.COL_WOOD, 8, 2);
+        const ebBg = makeNode('EditBg', 400, 44, card);
+        ebBg.setPosition(0, 24, 0);
+        drawBox(ebBg, 400, 44, '#FFFFFF', UITheme.COL_WOOD, 10, 2);
+        const textLbl = makeLabel(ebBg, '', 16, UITheme.COL_INK, 376, 36, HorizontalTextAlignment.LEFT);
+        const phLbl = makeLabel(ebBg, '请输入兑换码（如 TESTGOLD）', 15, UITheme.COL_INKS, 376, 36, HorizontalTextAlignment.LEFT);
         const eb = ebBg.addComponent(EditBox);
+        eb.textLabel = textLbl;
+        eb.placeholderLabel = phLbl;
         eb.placeholder = '请输入兑换码（如 TESTGOLD）';
         eb.maxLength = 24;
 
-        const msgLbl = makeLabel(card, '', 12, UITheme.COL_PERSIM_DARK, 380, 24, HorizontalTextAlignment.CENTER);
-        msgLbl.node.setPosition(0, -24, 0);
+        const msgLbl = makeLabel(card, '', 14, UITheme.COL_PERSIM_DARK, 500, 28, HorizontalTextAlignment.CENTER);
+        msgLbl.node.setPosition(0, -28, 0);
 
-        makeButton(card, 130, 36, '兑换', 'prime', 13, () => {
+        makeButton(card, 160, 42, '兑换', 'prime', 15, () => {
             const res = GameState.redeemCode(eb.string);
             msgLbl.string = res.msg;
-        }).node.setPosition(-74, -78, 0);
-        makeButton(card, 110, 36, '返回', 'ghost', 13, () => this.closeModal()).node.setPosition(74, -78, 0);
+        }).node.setPosition(-96, -96, 0);
+        makeButton(card, 140, 42, '返回', 'ghost', 15, () => this.closeModal()).node.setPosition(96, -96, 0);
     }
 
     private showConfirmRestartModal(): void {
-        const card = this.openModal(400, 220, true);
-        makeLabel(card, '确定要重置山谷吗？', 17, UITheme.COL_BAD, 360, 28, HorizontalTextAlignment.CENTER).node.setPosition(0, 64, 0);
-        makeLabel(card, '所有灵田、金币、工坊与剧情进度将清空重新开始。', 12, UITheme.COL_INK, 340, 44, HorizontalTextAlignment.CENTER, true).node.setPosition(0, 14, 0);
-        makeButton(card, 120, 36, '确认重置', 'danger', 13, () => {
+        const card = this.openModal(520, 260, true);
+        makeLabel(card, '确定要重置山谷吗？', 20, UITheme.COL_BAD, 460, 32, HorizontalTextAlignment.CENTER).node.setPosition(0, 80, 0);
+        makeLabel(card, '所有灵田、金币、工坊与剧情进度将清空重新开始。', 14, UITheme.COL_INK, 440, 52, HorizontalTextAlignment.CENTER, true).node.setPosition(0, 18, 0);
+        makeButton(card, 150, 42, '确认重置', 'danger', 15, () => {
             GameState.resetGame();
             this.closeModal();
             this.refreshAll();
-        }).node.setPosition(-74, -56, 0);
-        makeButton(card, 120, 36, '取消', 'ghost', 13, () => this.closeModal()).node.setPosition(74, -56, 0);
+        }).node.setPosition(-96, -68, 0);
+        makeButton(card, 150, 42, '取消', 'ghost', 15, () => this.closeModal()).node.setPosition(96, -68, 0);
     }
 
     private showGuideModal(): void {
-        const card = this.openModal(520, 360, true);
-        makeLabel(card, '玩法指南 & 快捷键', 18, UITheme.COL_WOOD_DARK, 460, 28, HorizontalTextAlignment.CENTER).node.setPosition(0, 142, 0);
+        const card = this.openModal(620, 440, true);
+        makeLabel(card, '玩法指南 & 快捷键', 20, UITheme.COL_WOOD_DARK, 560, 32, HorizontalTextAlignment.CENTER).node.setPosition(0, 174, 0);
         const guide =
-            '【快捷键】\n' +
-            '◀ / ▶：切换地图（山海喵谷 / 灵谷镇 / 城南荒田）\n' +
-            '1 ~ 6：快速选择当前区域作物种子\n' +
-            'W：一键浇水   F：一键施肥   H：一键收获（玉镰Lv.2）\n' +
-            'M：开关音效   Esc：关闭弹窗\n\n' +
-            '【核心机制】\n' +
+            '【操作指南】\n' +
+            '• 底部 5 个页签可展开「集市 / 工坊 / 灵兽 / 建设 / 目标」抽屉\n' +
             '• 旱地点击顺序：开垦 → 驱虫 → 播种 → 收获 → 浇水 → 施肥\n' +
             '• Lv.6 解锁灵谷镇（G土匠升级黑/红土、阶梯店铺、陈芊芊与青禾剧情）\n' +
-            '• Lv.7 解锁城南荒田（36块水田，水系灵草联动灵谷镇隐藏店铺）';
-        makeLabel(card, guide, 12, UITheme.COL_INK, 460, 210, HorizontalTextAlignment.LEFT, true).node.setPosition(0, 8, 0);
-        makeButton(card, 140, 36, '我知道了', 'prime', 13, () => this.closeModal()).node.setPosition(0, -134, 0);
+            '• Lv.7 解锁城南荒田（36块水田，水系灵草联动灵谷镇隐藏店铺）\n\n' +
+            '【桌面快捷键】\n' +
+            '◀ / ▶ 切换地图 · 1~6 选种 · W 浇水 · F 施肥 · H 收获 · M 静音 · Esc 收起';
+        makeLabel(card, guide, 14, UITheme.COL_INK, 550, 260, HorizontalTextAlignment.LEFT, true).node.setPosition(0, 12, 0);
+        makeButton(card, 180, 42, '我知道了', 'prime', 15, () => this.closeModal()).node.setPosition(0, -164, 0);
     }
 
     private showGiftPickerModal(heroineId: string): void {
         const hdef = StoryData.getHeroine(heroineId);
         if (!hdef) return;
-        const card = this.openModal(460, 380, true);
-        makeLabel(card, `赠礼给 · ${hdef.name}`, 18, UITheme.COL_WOOD_DARK, 400, 28, HorizontalTextAlignment.CENTER).node.setPosition(0, 154, 0);
+        const card = this.openModal(600, 480, true);
+        makeLabel(card, `赠礼给 · ${hdef.name}`, 20, UITheme.COL_WOOD_DARK, 540, 32, HorizontalTextAlignment.CENTER).node.setPosition(0, 198, 0);
 
-        const sv = makeScrollView(card, 420, 240, 6, 6);
-        sv.root.setPosition(0, 6, 0);
+        const sv = makeScrollView(card, 552, 310, 8, 8);
+        sv.root.setPosition(0, 8, 0);
         let any = false;
         for (const id of GameData.INV_ORDER) {
             const qty = GameState.S.inv[id] || 0;
             if (qty <= 0) continue;
             any = true;
-            const row = makeNode('GiftRow', 396, 36, sv.content);
-            drawBox(row, 396, 36, UITheme.COL_CARD, UITheme.COL_WOOD, 8, 1);
-            makeLabel(row, `${GameState.ITEMS[id].n} ×${qty}`, 12, UITheme.COL_INK, 240, 24, HorizontalTextAlignment.LEFT).node.setPosition(-64, 0, 0);
-            makeButton(row, 84, 26, '赠送', 'prime', 11, () => {
+            const row = makeNode('GiftRow', 524, 46, sv.content);
+            drawBox(row, 524, 46, UITheme.COL_CARD, UITheme.COL_WOOD, 10, 1);
+            makeLabel(row, `${GameState.ITEMS[id].n} ×${qty}`, 14, UITheme.COL_INK, 340, 28, HorizontalTextAlignment.LEFT).node.setPosition(-72, 0, 0);
+            makeButton(row, 104, 34, '赠送', 'prime', 13, () => {
                 this.closeModal();
                 GameState.giftItemToHeroine(heroineId, id);
-            }).node.setPosition(142, 0, 0);
+            }).node.setPosition(192, 0, 0);
         }
         if (!any) {
-            makeLabel(sv.content, '仓库里还没有可赠送的灵草或丹炉成品哦～', 12, UITheme.COL_INKS, 380, 40, HorizontalTextAlignment.CENTER);
+            makeLabel(sv.content, '仓库里还没有可赠送的灵草或丹炉成品哦～', 14, UITheme.COL_INKS, 500, 48, HorizontalTextAlignment.CENTER);
         }
-        makeButton(card, 130, 34, '先不送了', 'ghost', 12, () => this.closeModal()).node.setPosition(0, -148, 0);
+        makeButton(card, 170, 42, '先不送了', 'ghost', 14, () => this.closeModal()).node.setPosition(0, -186, 0);
     }
 
     private showWinModal(): void {
-        const card = this.openModal(480, 300, true);
-        makeLabel(card, '🎉 恭喜达成「山海谷主」！', 20, UITheme.COL_WOOD_DARK, 420, 32, HorizontalTextAlignment.CENTER).node.setPosition(0, 102, 0);
+        const card = this.openModal(600, 360, true);
+        makeLabel(card, '🎉 恭喜达成「山海谷主」！', 22, UITheme.COL_WOOD_DARK, 540, 36, HorizontalTextAlignment.CENTER).node.setPosition(0, 126, 0);
         const msg = `累计经营收入：${GameData.fmtNum(GameState.S.stats.earned)} 金币\n灵谷镇 G土匠已为你解锁「灵蕴红土」最高阶地脉升级，继续经营山海喵谷吧！`;
-        makeLabel(card, msg, 13, UITheme.COL_INK, 420, 100, HorizontalTextAlignment.CENTER, true).node.setPosition(0, 14, 0);
-        makeButton(card, 160, 40, '继续经营山谷', 'prime', 14, () => this.closeModal()).node.setPosition(0, -96, 0);
+        makeLabel(card, msg, 15, UITheme.COL_INK, 520, 120, HorizontalTextAlignment.CENTER, true).node.setPosition(0, 14, 0);
+        makeButton(card, 200, 46, '继续经营山谷', 'prime', 16, () => this.closeModal()).node.setPosition(0, -118, 0);
     }
 }

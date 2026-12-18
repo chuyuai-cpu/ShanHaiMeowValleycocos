@@ -1,0 +1,128 @@
+import { Graphics, HorizontalTextAlignment, Node, tween, UIOpacity, Vec3 } from 'cc';
+import { drawBox, hexColor, makeLabel, makeNode, UITheme } from './UIHelper';
+
+export class FXLayer {
+    readonly root: Node;
+    private bubbleLayer: Node;
+
+    constructor(parent: Node, w: number, h: number) {
+        this.root = makeNode('FXLayer', w, h, parent);
+        this.bubbleLayer = makeNode('SpeechBubbles', w, h, this.root);
+    }
+
+    spawnBurst(worldPos: Vec3, colorHex: string, count = 8): void {
+        const nCount = Math.max(3, Math.min(16, count));
+        for (let i = 0; i < nCount; i++) {
+            const p = makeNode('Petal', 10, 10, this.root);
+            p.setWorldPosition(worldPos);
+            const g = p.addComponent(Graphics);
+            g.fillColor = hexColor(colorHex || '#8BCF63', 230);
+            g.circle(0, 0, 4 + (i % 3));
+            g.fill();
+
+            const angle = (Math.PI * 2 * i) / nCount + (Math.random() - 0.5) * 0.4;
+            const dist = 28 + Math.random() * 34;
+            const dx = Math.cos(angle) * dist;
+            const dy = Math.sin(angle) * dist + 14;
+            const op = p.addComponent(UIOpacity);
+            op.opacity = 255;
+
+            tween(p)
+                .to(0.45, { position: p.position.clone().add(new Vec3(dx, dy, 0)), scale: new Vec3(0.4, 0.4, 1) }, { easing: 'quadOut' })
+                .start();
+            tween(op)
+                .delay(0.15)
+                .to(0.32, { opacity: 0 })
+                .call(() => { if (p.isValid) p.destroy(); })
+                .start();
+        }
+    }
+
+    spawnFlyCoins(fromWorldPos: Vec3, toWorldPos: Vec3, count = 4): void {
+        const nCount = Math.max(1, Math.min(8, count));
+        for (let i = 0; i < nCount; i++) {
+            const coin = makeNode('FlyCoin', 16, 16, this.root);
+            const offset = new Vec3((Math.random() - 0.5) * 28, (Math.random() - 0.5) * 16, 0);
+            coin.setWorldPosition(fromWorldPos.clone().add(offset));
+            const g = coin.addComponent(Graphics);
+            g.fillColor = hexColor('#F7C844');
+            g.circle(0, 0, 7);
+            g.fill();
+            g.strokeColor = hexColor('#B57614');
+            g.lineWidth = 1.5;
+            g.circle(0, 0, 7);
+            g.stroke();
+
+            const delay = i * 0.06;
+            const op = coin.addComponent(UIOpacity);
+            tween(coin)
+                .delay(delay)
+                .to(0.48, { worldPosition: toWorldPos.clone(), scale: new Vec3(0.65, 0.65, 1) }, { easing: 'cubicIn' })
+                .start();
+            tween(op)
+                .delay(delay + 0.35)
+                .to(0.15, { opacity: 0 })
+                .call(() => { if (coin.isValid) coin.destroy(); })
+                .start();
+        }
+    }
+
+    spawnConfetti(count = 24): void {
+        const palette = ['#F5A962', '#8CD97A', '#73C2E6', '#F28CA8', '#FFE066'];
+        const nCount = Math.max(8, Math.min(36, count));
+        for (let i = 0; i < nCount; i++) {
+            const cf = makeNode('Confetti', 8, 12, this.root);
+            const startX = (Math.random() - 0.5) * 520;
+            const startY = 340 + Math.random() * 140;
+            cf.setPosition(startX, startY, 0);
+            const g = cf.addComponent(Graphics);
+            g.fillColor = hexColor(palette[i % palette.length], 235);
+            g.roundRect(-4, -5, 8, 10, 2);
+            g.fill();
+
+            const driftX = (Math.random() - 0.5) * 140;
+            const dropY = -(280 + Math.random() * 240);
+            const dur = 1.1 + Math.random() * 0.6;
+            const op = cf.addComponent(UIOpacity);
+            tween(cf)
+                .by(dur, { position: new Vec3(driftX, dropY, 0), angle: (Math.random() - 0.5) * 360 })
+                .start();
+            tween(op)
+                .delay(dur * 0.65)
+                .to(dur * 0.35, { opacity: 0 })
+                .call(() => { if (cf.isValid) cf.destroy(); })
+                .start();
+        }
+    }
+
+    showSpeechBubble(worldPos: Vec3, speaker: string, text: string): void {
+        if (this.bubbleLayer.children.length >= 2) {
+            const old = this.bubbleLayer.children[0];
+            old.removeFromParent();
+            if (old.isValid) old.destroy();
+        }
+        const msg = `${speaker}：${text}`;
+        const bw = Math.min(460, Math.max(200, msg.length * 13 + 34));
+        const bh = msg.length > 26 ? 56 : 40;
+        const bNode = makeNode('Bubble', bw, bh, this.bubbleLayer);
+        bNode.setWorldPosition(worldPos.clone().add(new Vec3(0, 46, 0)));
+        const pos = bNode.position;
+        const clampedX = Math.max(-340 + bw / 2, Math.min(340 - bw / 2, pos.x));
+        bNode.setPosition(clampedX, pos.y, 0);
+
+        drawBox(bNode, bw, bh, '#FFFDF8F2', UITheme.COL_WOOD, 14, 2, 2);
+        makeLabel(bNode, msg, 13, UITheme.COL_INK, bw - 22, bh - 8, HorizontalTextAlignment.CENTER, msg.length > 26);
+
+        const op = bNode.addComponent(UIOpacity);
+        op.opacity = 255;
+        tween(bNode)
+            .to(0.16, { scale: new Vec3(1.04, 1.04, 1) })
+            .to(0.12, { scale: new Vec3(1, 1, 1) })
+            .start();
+        tween(op)
+            .delay(2.4)
+            .to(0.4, { opacity: 0 })
+            .call(() => { if (bNode.isValid) bNode.destroy(); })
+            .start();
+    }
+}

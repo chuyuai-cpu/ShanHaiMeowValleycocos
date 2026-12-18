@@ -2,7 +2,7 @@ import { HorizontalTextAlignment, Node } from 'cc';
 import { AudioManager } from '../core/AudioManager';
 import { GameState, HeroineState } from '../core/GameState';
 import { GameData } from '../data/GameData';
-import { drawBox, makeButton, makeLabel, makeNode, makeScrollView, UITheme } from './UIHelper';
+import { destroyChildren, drawBox, makeButton, makeLabel, makeNode, makeScrollView, UITheme } from './UIHelper';
 
 export class TownStageUI {
     readonly root: Node;
@@ -18,7 +18,7 @@ export class TownStageUI {
 
     rebuild(): void {
         if (!GameState.S) return;
-        this.content.removeAllChildren();
+        destroyChildren(this.content);
         const cw = this.width - 24;
 
         this.addSectionLabel('G土匠 · 灵土坊（6大格扩建与土壤升级）');
@@ -39,14 +39,14 @@ export class TownStageUI {
             ['npc_f', 'F小二', '水月茶肆'],
         ];
         for (const [key, name, place] of npcs) {
-            const card = this.makeCard(cw, 50, false);
-            const l = makeLabel(card, `${name} · ${place}`, 13, UITheme.COL_INK, cw - 140, 24, HorizontalTextAlignment.LEFT);
+            const card = this.makeCard(cw, 58, false);
+            const l = makeLabel(card, `${name} · ${place}`, 15, UITheme.COL_INK, cw - 150, 26, HorizontalTextAlignment.LEFT);
             l.node.setPosition(-54, 0, 0);
-            const b = makeButton(card, 90, 28, '聊两句', 'ghost', 12, () => {
+            const b = makeButton(card, 104, 34, '聊两句', 'ghost', 13, () => {
                 AudioManager.playClick();
                 GameState.talkToTownNpc(key);
             });
-            b.node.setPosition(cw / 2 - 60, 0, 0);
+            b.node.setPosition(cw / 2 - 66, 0, 0);
         }
 
         this.addSectionLabel('灵谷镇商铺（高价收购 · 好感加成）');
@@ -56,69 +56,69 @@ export class TownStageUI {
     }
 
     private addSectionLabel(txt: string): void {
-        const row = makeNode('SecLbl', this.width - 24, 24, this.content);
-        const l = makeLabel(row, txt, 14, UITheme.COL_WOOD_DARK, this.width - 30, 22, HorizontalTextAlignment.LEFT);
+        const row = makeNode('SecLbl', this.width - 24, 28, this.content);
+        const l = makeLabel(row, txt, 16, UITheme.COL_WOOD_DARK, this.width - 30, 26, HorizontalTextAlignment.LEFT);
         l.node.setPosition(0, 0, 0);
     }
 
     private makeCard(w: number, h: number, locked = false): Node {
         const card = makeNode('TownCard', w, h, this.content);
-        drawBox(card, w, h, locked ? UITheme.COL_CARD_LOCKED : UITheme.COL_CARD, locked ? '#B8A690' : UITheme.COL_WOOD, 12, 2, locked ? 0 : 2);
+        drawBox(card, w, h, locked ? UITheme.COL_CARD_LOCKED : UITheme.COL_CARD, locked ? '#B8A690' : UITheme.COL_WOOD, 14, 2, locked ? 0 : 2);
         return card;
     }
 
     private buildSoilMasterCard(cw: number): void {
-        const card = this.makeCard(cw, 176, false);
+        const card = this.makeCard(cw, 206, false);
         const redOk = GameState.isRedSoilUnlocked();
 
-        const title = makeLabel(card, 'G土匠 · 灵土师', 14, UITheme.COL_WOOD_DARK, 220, 22, HorizontalTextAlignment.LEFT);
-        title.node.setPosition(-cw / 2 + 125, 66, 0);
+        const title = makeLabel(card, 'G土匠 · 灵土师', 16, UITheme.COL_WOOD_DARK, 240, 24, HorizontalTextAlignment.LEFT);
+        title.node.setPosition(-cw / 2 + 136, 78, 0);
 
-        const talkBtn = makeButton(card, 84, 26, '聊两句', 'ghost', 11, () => {
+        const talkBtn = makeButton(card, 96, 32, '聊两句', 'ghost', 13, () => {
             AudioManager.playClick();
             GameState.talkToSoilMaster();
         });
-        talkBtn.node.setPosition(cw / 2 - 58, 66, 0);
+        talkBtn.node.setPosition(cw / 2 - 64, 78, 0);
 
         const tip = makeLabel(
             card,
             `黄土(1.0×) → 黑土(1.25×,产量+1) → 红土(1.55×,产量+2,${redOk ? '已解锁' : '山海谷主解锁'})`,
-            11, UITheme.COL_INKS, cw - 24, 20, HorizontalTextAlignment.LEFT
+            12, UITheme.COL_INKS, cw - 28, 22, HorizontalTextAlignment.LEFT
         );
-        tip.node.setPosition(0, 40, 0);
+        tip.node.setPosition(0, 48, 0);
 
-        const cellW = Math.floor((cw - 44) / 3);
+        const cellW = Math.floor((cw - 52) / 3);
         for (let bi = 0; bi < GameData.BLOCK_COUNT; bi++) {
             const col = bi % 3;
             const row = Math.floor(bi / 3);
-            const x = -cw / 2 + 16 + cellW / 2 + col * (cellW + 8);
-            const y = 6 - row * 52;
+            const x = -cw / 2 + 16 + cellW / 2 + col * (cellW + 10);
+            const y = 6 - row * 62;
 
             const info = GameState.getBlockInfo(bi);
             const tdef = GameData.SOIL_TIERS[info.soil_tier];
-            const cell = makeNode(`BlockCell${bi}`, cellW, 46, card);
+            const cell = makeNode(`BlockCell${bi}`, cellW, 54, card);
             cell.setPosition(x, y, 0);
-            drawBox(cell, cellW, 46, info.unlocked ? '#FFF5E1' : '#E8DAC8', tdef.border, 8, 1);
+            drawBox(cell, cellW, 54, info.unlocked ? UITheme.COL_CREAM : '#E8DAC8', tdef.border, 10, 1);
 
-            const l = makeLabel(cell, `第${bi + 1}格 · ${info.unlocked ? tdef.short : '未扩建'}`, 11, UITheme.COL_INK, cellW - 8, 16, HorizontalTextAlignment.CENTER);
-            l.node.setPosition(0, 12, 0);
+            const l = makeLabel(cell, `第${bi + 1}格 · ${info.unlocked ? tdef.short : '未扩建'}`, 12, UITheme.COL_INK, cellW - 8, 18, HorizontalTextAlignment.CENTER);
+            l.node.setPosition(0, 14, 0);
 
             if (!info.unlocked) {
                 const cost = GameData.BLOCK_COSTS[bi];
-                const b = makeButton(cell, cellW - 16, 20, `扩建${GameData.fmtNum(cost)}`, 'ghost', 10, () => GameState.unlockBlock(bi));
-                b.node.setPosition(0, -10, 0);
+                const b = makeButton(cell, cellW - 18, 24, `扩建${GameData.fmtNum(cost)}`, 'ghost', 11, () => GameState.unlockBlock(bi));
+                b.node.setPosition(0, -11, 0);
             } else if (info.soil_tier === 0) {
                 const cost = GameData.SOIL_TIERS[1].cost;
-                const b = makeButton(cell, cellW - 16, 20, `升黑土${GameData.fmtNum(cost)}`, 'prime', 10, () => GameState.upgradeBlockSoil(bi));
-                b.node.setPosition(0, -10, 0);
+                const b = makeButton(cell, cellW - 18, 24, `升黑土${GameData.fmtNum(cost)}`, 'prime', 11, () => GameState.upgradeBlockSoil(bi));
+                b.node.setPosition(0, -11, 0);
             } else if (info.soil_tier === 1) {
                 const cost = GameData.SOIL_TIERS[2].cost;
-                const b = makeButton(cell, cellW - 16, 20, redOk ? `升红土${GameData.fmtNum(cost)}` : '谷主解锁', 'water', 10, () => GameState.upgradeBlockSoil(bi));
-                b.node.setPosition(0, -10, 0);
-                if (!redOk) b.setStyle('ghost', true);
+                const b = makeButton(cell, cellW - 18, 24, redOk ? `升红土${GameData.fmtNum(cost)}` : '谷主解锁', 'water', 11, () => GameState.upgradeBlockSoil(bi));
+                b.node.setPosition(0, -11, 0);
+                if (!redOk) b.setStyle('ghost', true, true);
             } else {
-                const ml = makeLabel(cell, '已满阶红土', 10, UITheme.COL_LEAF_DARK, cellW - 10, 18, HorizontalTextAlignment.CENTER);
-                ml.node.setPosition(0, -10, 0);
+                const ml = makeLabel(cell, '已满阶红土', 11, UITheme.COL_LEAF_DARK, cellW - 10, 20, HorizontalTextAlignment.CENTER);
+                ml.node.setPosition(0, -11, 0);
             }
         }
     }
@@ -128,7 +128,7 @@ export class TownStageUI {
         const name = hid === 'chen_qianqian' ? '陈芊芊' : '青禾';
         const act = hs.act || 0;
         const unlocked = act >= 1;
-        const card = this.makeCard(cw, 66, !unlocked);
+        const card = this.makeCard(cw, 84, !unlocked);
 
         let statusText = '';
         if (!unlocked) {
@@ -148,24 +148,24 @@ export class TownStageUI {
             statusText = '第一阶段相知达成 · 已解锁院内自动化协助';
         }
 
-        const l1 = makeLabel(card, name, 14, UITheme.COL_WOOD_DARK, 180, 22, HorizontalTextAlignment.LEFT);
-        l1.node.setPosition(-cw / 2 + 104, 14, 0);
-        const l2 = makeLabel(card, statusText, 11, UITheme.COL_INKS, cw - 210, 22, HorizontalTextAlignment.LEFT);
-        l2.node.setPosition(-90, -12, 0);
+        const l1 = makeLabel(card, name, 16, UITheme.COL_WOOD_DARK, 220, 24, HorizontalTextAlignment.LEFT);
+        l1.node.setPosition(-cw / 2 + 126, 18, 0);
+        const l2 = makeLabel(card, statusText, 12, UITheme.COL_INKS, cw - 224, 34, HorizontalTextAlignment.LEFT, true);
+        l2.node.setPosition(-96, -14, 0);
 
         if (unlocked) {
-            const tb = makeButton(card, 74, 28, '交谈', 'ghost', 12, () => {
+            const tb = makeButton(card, 84, 34, '交谈', 'ghost', 13, () => {
                 AudioManager.playClick();
                 GameState.interactHeroineInTown(hid);
             });
-            tb.node.setPosition(cw / 2 - 128, 0, 0);
+            tb.node.setPosition(cw / 2 - 146, 0, 0);
 
             if ((act === 2 && !hs.gift1_done) || (act === 3 && !hs.gift2_done)) {
-                const gb = makeButton(card, 74, 28, '赠礼', 'prime', 12, () => {
+                const gb = makeButton(card, 84, 34, '赠礼', 'prime', 13, () => {
                     AudioManager.playClick();
                     GameState.openGiftPicker(hid);
                 });
-                gb.node.setPosition(cw / 2 - 48, 0, 0);
+                gb.node.setPosition(cw / 2 - 54, 0, 0);
             }
         }
     }
@@ -173,17 +173,17 @@ export class TownStageUI {
     private buildShopCard(cw: number, sh: typeof GameData.TOWN_SHOPS[number]): void {
         const unlk = GameState.isTownShopUnlocked(sh.id);
         const acceptedItems = GameData.INV_ORDER.filter((id) => (GameState.S.inv[id] || 0) > 0 && GameState.townShopAccepts(sh.id, id));
-        const h = !unlk ? 76 : (acceptedItems.length > 0 ? 74 + Math.min(3, acceptedItems.length) * 34 : 74);
+        const h = !unlk ? 88 : (acceptedItems.length > 0 ? 88 + acceptedItems.length * 40 : 84);
         const card = this.makeCard(cw, h, !unlk);
 
-        const topY = h / 2 - 20;
+        const topY = h / 2 - 22;
         const npc = GameData.getTownNpc(sh.npc);
         const title = `${sh.n} (${sh.priceMul.toFixed(2)}×)${sh.hidden ? ' ★隐藏' : ''}`;
-        const tLbl = makeLabel(card, title, 13, UITheme.COL_WOOD_DARK, cw - 150, 22, HorizontalTextAlignment.LEFT);
-        tLbl.node.setPosition(-60, topY, 0);
+        const tLbl = makeLabel(card, title, 15, UITheme.COL_WOOD_DARK, cw - 170, 24, HorizontalTextAlignment.LEFT);
+        tLbl.node.setPosition(-72, topY, 0);
 
-        const npcLbl = makeLabel(card, npc ? npc.n : '', 11, UITheme.COL_INKS, 120, 20, HorizontalTextAlignment.RIGHT);
-        npcLbl.node.setPosition(cw / 2 - 74, topY, 0);
+        const npcLbl = makeLabel(card, npc ? npc.n : '', 12, UITheme.COL_INKS, 140, 22, HorizontalTextAlignment.RIGHT);
+        npcLbl.node.setPosition(cw / 2 - 84, topY, 0);
 
         let descText = sh.desc;
         if (!unlk) {
@@ -196,25 +196,25 @@ export class TownStageUI {
                 descText = `${sh.lockTip}（当前 ${st.cur}/${st.need}，需Lv.${st.req_lv}）`;
             }
         }
-        const dLbl = makeLabel(card, descText, 11, UITheme.COL_INKS, cw - 24, 24, HorizontalTextAlignment.LEFT);
-        dLbl.node.setPosition(0, topY - 24, 0);
+        const dLbl = makeLabel(card, descText, 12, UITheme.COL_INKS, cw - 28, 30, HorizontalTextAlignment.LEFT, true);
+        dLbl.node.setPosition(0, topY - 28, 0);
 
         if (unlk) {
             if (acceptedItems.length === 0) {
-                const el = makeLabel(card, '仓库暂无本店收购的货物', 11, UITheme.COL_INKS, cw - 24, 20, HorizontalTextAlignment.LEFT);
-                el.node.setPosition(0, topY - 48, 0);
+                const el = makeLabel(card, '仓库暂无本店收购的货物', 12, UITheme.COL_INKS, cw - 28, 22, HorizontalTextAlignment.LEFT);
+                el.node.setPosition(0, topY - 56, 0);
             } else {
-                acceptedItems.slice(0, 3).forEach((itemId, idx) => {
-                    const y = topY - 50 - idx * 32;
+                acceptedItems.forEach((itemId, idx) => {
+                    const y = topY - 58 - idx * 38;
                     const have = GameState.S.inv[itemId];
                     const p = GameState.townPriceOf(sh.id, itemId);
-                    const il = makeLabel(card, `${GameState.ITEMS[itemId].n} ×${have} (${p}金/件)`, 12, UITheme.COL_INK, cw - 190, 22, HorizontalTextAlignment.LEFT);
-                    il.node.setPosition(-80, y, 0);
+                    const il = makeLabel(card, `${GameState.ITEMS[itemId].n} ×${have} (${p}金/件)`, 13, UITheme.COL_INK, cw - 210, 24, HorizontalTextAlignment.LEFT);
+                    il.node.setPosition(-90, y, 0);
 
-                    const b1 = makeButton(card, 64, 24, '卖1件', 'ghost', 11, () => GameState.sellToTownShop(sh.id, itemId, 1));
-                    b1.node.setPosition(cw / 2 - 122, y, 0);
-                    const bAll = makeButton(card, 72, 24, '全售', 'prime', 11, () => GameState.sellToTownShop(sh.id, itemId, have));
-                    bAll.node.setPosition(cw / 2 - 48, y, 0);
+                    const b1 = makeButton(card, 76, 30, '卖1件', 'ghost', 12, () => GameState.sellToTownShop(sh.id, itemId, 1));
+                    b1.node.setPosition(cw / 2 - 140, y, 0);
+                    const bAll = makeButton(card, 82, 30, '全售', 'prime', 12, () => GameState.sellToTownShop(sh.id, itemId, have));
+                    bAll.node.setPosition(cw / 2 - 54, y, 0);
                 });
             }
         }

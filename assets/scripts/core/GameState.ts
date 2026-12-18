@@ -149,6 +149,10 @@ class GameStateImpl {
         this._listeners.get(event)?.delete(fn);
     }
 
+    clearAllListeners(): void {
+        this._listeners.clear();
+    }
+
     emit(event: string, ...args: any[]): void {
         const set = this._listeners.get(event);
         if (!set) return;
@@ -803,6 +807,7 @@ class GameStateImpl {
                 if (bdef.gold > 0) {
                     this.addGold(bdef.gold, 'dig');
                     this.emit('floater_requested', 'beast:' + bdef.id, `+${bdef.gold} 当康寻宝`, 'crit');
+                    this.panelDirty = true;
                 } else {
                     this.S.inv[bdef.product] = (this.S.inv[bdef.product] || 0) + 1;
                     this.emit('floater_requested', 'beast:' + bdef.id, '+1 ' + this.ITEMS[bdef.product].n, 'good');
@@ -1358,6 +1363,7 @@ class GameStateImpl {
                 if (hdef) {
                     AudioManager.playQuest();
                     this.emit('story_dialog_requested', hdef.acts[4], `heroine:${hid}:act4`);
+                    break;
                 }
             }
         }

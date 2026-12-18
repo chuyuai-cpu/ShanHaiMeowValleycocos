@@ -1,9 +1,15 @@
 type WaveType = OscillatorType | 'noise';
 
+const COZY_BGM_NOTES = [261.63, 329.63, 392.0, 440.0, 523.25, 392.0, 329.63, 293.66, 392.0, 440.0, 587.33, 523.25];
+
 class AudioManagerImpl {
     enabled = true;
+    bgmEnabled = true;
     private ctx: AudioContext | null = null;
+    private masterFilter: BiquadFilterNode | null = null;
     private noiseBuffer: AudioBuffer | null = null;
+    private bgmTimer: ReturnType<typeof setInterval> | null = null;
+    private bgmStep = 0;
 
     private ensureCtx(): AudioContext | null {
         if (!this.enabled) return null;
@@ -14,6 +20,11 @@ class AudioManagerImpl {
             if (!Ctor) return null;
             try {
                 this.ctx = new Ctor();
+                this.masterFilter = this.ctx.createBiquadFilter();
+                this.masterFilter.type = 'lowpass';
+                this.masterFilter.frequency.value = 2600;
+                this.masterFilter.Q.value = 0.7;
+                this.masterFilter.connect(this.ctx.destination);
             } catch {
                 return null;
             }
@@ -21,30 +32,69 @@ class AudioManagerImpl {
         if (this.ctx.state === 'suspended') {
             this.ctx.resume().catch(() => {});
         }
+        if (this.bgmEnabled && !this.bgmTimer) {
+            this.startBgmLoop();
+        }
         return this.ctx;
     }
 
     setEnabled(v: boolean): void {
         this.enabled = v;
+        if (!v) {
+            this.stopBgmLoop();
+        } else if (this.bgmEnabled && this.ctx) {
+            this.startBgmLoop();
+        }
+    }
+
+    setBgmEnabled(v: boolean): void {
+        this.bgmEnabled = v;
+        if (!v) {
+            this.stopBgmLoop();
+        } else if (this.enabled) {
+            this.ensureCtx();
+            this.startBgmLoop();
+        }
+    }
+
+    private startBgmLoop(): void {
+        if (this.bgmTimer || typeof setInterval === 'undefined') return;
+        this.bgmTimer = setInterval(() => {
+            if (!this.enabled || !this.bgmEnabled || !this.ctx || this.ctx.state !== 'running') return;
+            const freq = COZY_BGM_NOTES[this.bgmStep % COZY_BGM_NOTES.length];
+            this.bgmStep++;
+            this.queueTone(freq, 0.72, 'sine', 0.045, 0.0, 0.0);
+            if (this.bgmStep % 4 === 1) {
+                this.queueTone(freq * 0.5, 0.95, 'triangle', 0.03, 0.02, 0.0);
+            }
+        }, 880);
+    }
+
+    private stopBgmLoop(): void {
+        if (this.bgmTimer) {
+            clearInterval(this.bgmTimer);
+            this.bgmTimer = null;
+        }
     }
 
     private queueTone(freq: number, dur: number, wave: WaveType = 'sine', vol = 0.2, delay = 0.0, slide = 0.0): void {
         const ctx = this.ensureCtx();
         if (!ctx) return;
+        const dest: AudioNode = this.masterFilter || ctx.destination;
         const now = ctx.currentTime + delay;
         const gain = ctx.createGain();
-        const peak = Math.max(0.001, vol * 0.35);
+        const peak = Math.max(0.001, vol * 0.32);
         gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(peak, now + Math.min(0.012, dur * 0.3));
+        gain.gain.linearRampToValueAtTime(peak, now + Math.min(0.018, dur * 0.25));
         gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-        gain.connect(ctx.destination);
+        gain.connect(dest);
 
         if (wave === 'noise') {
             if (!this.noiseBuffer) {
                 const len = Math.floor(ctx.sampleRate * 0.3);
                 const buf = ctx.createBuffer(1, len, ctx.sampleRate);
                 const data = buf.getChannelData(0);
-                for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+                for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * 0.6;
                 this.noiseBuffer = buf;
             }
             const src = ctx.createBufferSource();
@@ -61,69 +111,84 @@ class AudioManagerImpl {
         const endFreq = Math.max(40, freq + slide);
         osc.frequency.setValueAtTime(startFreq, now);
         if (slide !== 0) {
-            osc.frequency.linearRampToValueAtTime(endFreq, now + dur);
+            osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
         }
         osc.connect(gain);
         osc.start(now);
         osc.stop(now + dur);
     }
 
+    // Soft kalimba/wooden pluck for planting seeds
     playPlant(): void {
-        this.queueTone(320, 0.12, 'triangle', 0.22);
-        this.queueTone(480, 0.10, 'sine', 0.14, 0.05);
+        this.queueTone(392, 0.14, 'triangle', 0.20);
+        this.queueTone(523.25, 0.15, 'sine', 0.14, 0.045);
     }
 
+    // Gentle water droplet & mist splash
     playWater(): void {
-        this.queueTone(420, 0.18, 'noise', 0.10, 0.0, -240);
-        this.queueTone(720, 0.09, 'sine', 0.08, 0.02, -320);
+        this.queueTone(380, 0.16, 'noise', 0.06, 0.0, -140);
+        this.queueTone(587.33, 0.12, 'sine', 0.12, 0.02, 180);
+        this.queueTone(880, 0.10, 'sine', 0.08, 0.07, 120);
     }
 
+    // Warm pentatonic harvest chime (C5-E5-G5-C6)
     playHarvest(): void {
-        const freqs = [660, 880, 1100];
-        freqs.forEach((f, i) => this.queueTone(f, 0.12, 'triangle', 0.18, i * 0.06));
+        const freqs = [523.25, 659.25, 783.99, 1046.5];
+        freqs.forEach((f, i) => this.queueTone(f, 0.18, 'sine', 0.16, i * 0.05));
     }
 
+    // Soft ceramic coin chime (replaces harsh square wave)
     playSell(): void {
-        this.queueTone(880, 0.09, 'square', 0.08);
-        this.queueTone(1320, 0.15, 'triangle', 0.18, 0.07);
-        this.queueTone(1760, 0.12, 'sine', 0.10, 0.14);
+        this.queueTone(783.99, 0.12, 'sine', 0.14);
+        this.queueTone(1046.5, 0.18, 'triangle', 0.15, 0.06);
+        this.queueTone(1318.5, 0.22, 'sine', 0.11, 0.12);
     }
 
+    // Warm wooden marimba tap for buying/upgrading
     playBuy(): void {
-        this.queueTone(220, 0.12, 'triangle', 0.20);
-        this.queueTone(330, 0.10, 'sine', 0.14, 0.08);
+        this.queueTone(329.63, 0.14, 'triangle', 0.18);
+        this.queueTone(440.0, 0.14, 'sine', 0.14, 0.06);
     }
 
+    // Soothing bell for workshop completion
     playDone(): void {
-        this.queueTone(980, 0.20, 'sine', 0.18);
-        this.queueTone(1470, 0.26, 'sine', 0.12, 0.10);
+        this.queueTone(880, 0.24, 'sine', 0.16);
+        this.queueTone(1318.5, 0.30, 'sine', 0.11, 0.09);
     }
 
+    // Cute soft animal chirp
     playChirp(): void {
-        this.queueTone(880 + Math.random() * 320, 0.08, 'sine', 0.14, 0.0, 420);
-        this.queueTone(1250, 0.06, 'sine', 0.09, 0.09, 300);
+        this.queueTone(780 + Math.random() * 200, 0.09, 'sine', 0.13, 0.0, 320);
+        this.queueTone(1100, 0.07, 'sine', 0.09, 0.08, 220);
     }
 
+    // Gentle ascending music-box arpeggio for level up
     playLevel(): void {
-        const freqs = [523, 659, 784, 1046];
-        freqs.forEach((f, i) => this.queueTone(f, 0.18, 'triangle', 0.20, i * 0.09));
+        const freqs = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+        freqs.forEach((f, i) => this.queueTone(f, 0.22, 'sine', 0.18, i * 0.08));
     }
 
+    // Warm quest/story chime
     playQuest(): void {
-        const freqs = [784, 988, 1175, 1568];
-        freqs.forEach((f, i) => this.queueTone(f, 0.15, 'triangle', 0.18, i * 0.07));
+        const freqs = [587.33, 783.99, 987.77, 1174.66];
+        freqs.forEach((f, i) => this.queueTone(f, 0.18, 'triangle', 0.15, i * 0.07));
     }
 
+    // Soft muted wooden thud (replaces harsh sawtooth)
     playError(): void {
-        this.queueTone(160, 0.18, 'sawtooth', 0.10, 0.0, -40);
+        this.queueTone(220, 0.14, 'triangle', 0.14, 0.0, -45);
+        this.queueTone(180, 0.14, 'sine', 0.10, 0.06, -30);
     }
 
+    // Soft wooden UI click
     playClick(): void {
-        this.queueTone(500, 0.05, 'sine', 0.07);
+        this.queueTone(523.25, 0.055, 'sine', 0.08);
     }
 
+    // Gentle sparkle when crop is ready
     playReady(): void {
-        this.queueTone(1240, 0.10, 'sine', 0.09);
+        this.queueTone(1046.5, 0.14, 'sine', 0.08);
+        this.queueTone(1318.5, 0.16, 'sine', 0.06, 0.06);
     }
 }
 
