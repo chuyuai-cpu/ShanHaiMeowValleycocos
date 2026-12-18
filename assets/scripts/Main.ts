@@ -186,15 +186,15 @@ export class Main extends Component {
         const m = AdaptManager.metrics;
         const visW = m.visibleW;
         const visH = m.visibleH;
-        const capOffset = m.capsuleLeftOffset > 0 ? 48 : 0;
-        const topY = visH / 2 - m.topInset - capOffset;
+        // topInset already clears the WeChat capsule bottom + 8px, avoiding double offset on notched screens
+        const topY = visH / 2 - m.topInset;
         const botY = -visH / 2 + m.bottomInset;
 
         // 1. Illustrated Weather-Reactive Ghibli Valley Background
         this.valleyBg = new ValleyBackground(root, visW, visH);
 
         // 2. Healing Wood-Frame Top HUD aligned to 03_linggu_town_layer_1.png (720×1280)
-        const hudY = topY - 56;
+        const hudY = topY - 50;
         this.hudY = hudY;
         const topHud = makeNode('TopHUD', 720, 96, root);
         topHud.setPosition(0, hudY, 0);

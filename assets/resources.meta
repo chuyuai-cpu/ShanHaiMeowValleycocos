@@ -7,8 +7,11 @@
   "subMetas": {},
   "userData": {
     "isBundle": true,
-    "bundleConfigID": "default",
+    "bundleConfigID": "wechat_subpkg",
     "bundleName": "resources",
-    "priority": 8
+    "priority": 8,
+    "compressionType": {
+      "wechatgame": "subpackage"
+    }
   }
 }
