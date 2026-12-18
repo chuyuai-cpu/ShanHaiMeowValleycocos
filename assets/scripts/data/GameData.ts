@@ -229,11 +229,7 @@ export class GameData {
     ];
 
     static readonly REDEEM_CODES: Record<string, { gold: number; repeatable: boolean; label: string }> = {
-        MIAO666: { gold: 1000, repeatable: false, label: '新手试玩礼包' },
-        SHANHAI888: { gold: 5000, repeatable: false, label: '扩建测试礼包' },
-        VIP2026: { gold: 20000, repeatable: false, label: '全图测试启动金' },
-        TESTGOLD: { gold: 10000, repeatable: true, label: '测试补币（可重复）' },
-        TESTRICH: { gold: 100000, repeatable: true, label: '富豪测试补币（可重复）' },
+        SHLT888: { gold: 10000, repeatable: false, label: '山海灵田专属礼' },
     };
 
     static readonly CROPS: CropDef[] = [

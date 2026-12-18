@@ -978,7 +978,7 @@ export class Main extends Component {
 
         const menuBtnW = 368;
         const menuBtnH = 52;
-        makeButton(card, menuBtnW, menuBtnH, '兑换码（测试补币）', 'prime', 16, () => this.showRedeemModal()).node.setPosition(0, 64, 0);
+        makeButton(card, menuBtnW, menuBtnH, '兑换码', 'prime', 16, () => this.showRedeemModal()).node.setPosition(0, 64, 0);
         makeButton(card, menuBtnW, menuBtnH, '玩法指南与快捷键', 'water', 16, () => this.showGuideModal()).node.setPosition(0, -6, 0);
         makeButton(card, menuBtnW, menuBtnH, '立即保存进度', 'leaf', 16, () => {
             GameState.saveGame();
@@ -989,29 +989,31 @@ export class Main extends Component {
     }
 
     private showRedeemModal(): void {
-        const card = this.openModal(596, 420, true, '山海 · 兑换');
-        this.addModalVineDivider(card, '输入兑换码', 102);
-        makeLabel(card, '可用测试码：TESTGOLD (+1万) / MIAO666 (+1千) / VIP2026 (+2万)', 13, UITheme.COL_INKS, 480, 26, HorizontalTextAlignment.CENTER).node.setPosition(0, 60, 0);
+        const card = this.openModal(596, 396, true, '山海 · 兑换');
+        this.addModalVineDivider(card, '输入兑换码', 94);
 
-        const ebBg = makeNode('EditBg', 410, 48, card);
-        ebBg.setPosition(0, 4, 0);
+        const ebBg = makeNode('EditBg', 410, 52, card);
+        ebBg.setPosition(0, 18, 0);
         applyPanelSprite(ebBg, UIArt.DRAWER_CARD_SLOT_V2, true).trim = false;
-        const textLbl = makeLabel(ebBg, '', 16, UITheme.COL_INK, 376, 36, HorizontalTextAlignment.LEFT);
-        const phLbl = makeLabel(ebBg, '请输入兑换码（如 TESTGOLD）', 15, UITheme.COL_INKS, 376, 36, HorizontalTextAlignment.LEFT);
         const eb = ebBg.addComponent(EditBox);
+        // Remove Cocos EditBox's auto-created default white "label" nodes before binding custom styled labels
+        ebBg.getChildByName('TEXT_LABEL')?.destroy();
+        ebBg.getChildByName('PLACEHOLDER_LABEL')?.destroy();
+        const textLbl = makeLabel(ebBg, '', 17, UITheme.COL_INK, 376, 38, HorizontalTextAlignment.LEFT);
+        const phLbl = makeLabel(ebBg, '请输入兑换码', 16, UITheme.COL_INKS, 376, 38, HorizontalTextAlignment.LEFT);
         eb.textLabel = textLbl;
         eb.placeholderLabel = phLbl;
-        eb.placeholder = '请输入兑换码（如 TESTGOLD）';
+        eb.placeholder = '请输入兑换码';
         eb.maxLength = 24;
 
         const msgLbl = makeLabel(card, '', 14, UITheme.COL_PERSIM_DARK, 460, 28, HorizontalTextAlignment.CENTER);
-        msgLbl.node.setPosition(0, -44, 0);
+        msgLbl.node.setPosition(0, -34, 0);
 
         makeButton(card, 168, 46, '立即兑换', 'prime', 15, () => {
             const res = GameState.redeemCode(eb.string);
             msgLbl.string = res.msg;
-        }).node.setPosition(-96, -110, 0);
-        makeButton(card, 148, 46, '返回菜单', 'ghost', 15, () => this.showMenuModal()).node.setPosition(96, -110, 0);
+        }).node.setPosition(-96, -100, 0);
+        makeButton(card, 148, 46, '返回菜单', 'ghost', 15, () => this.showMenuModal()).node.setPosition(96, -100, 0);
     }
 
     private showConfirmRestartModal(): void {
