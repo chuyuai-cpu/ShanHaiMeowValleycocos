@@ -106,8 +106,10 @@ export class PanelController {
         const pSp = applyPanelSprite(parchNode, UIArt.DRAWER_PARCHMENT_BG_V2, false);
         pSp.trim = false;
 
-        // Scrollable content sits directly inside the parchment sheet
-        const sv = makeScrollView(this.drawerCard, dw - 62, drawerH - 144, 10, 8);
+        // Scrollable content sits directly inside the parchment sheet with crisp left/right breathing margin
+        const svScale = 0.9;
+        const sv = makeScrollView(this.drawerCard, dw - 62, Math.round((drawerH - 144) / svScale), 10, 8);
+        sv.root.setScale(new Vec3(svScale, svScale, 1));
         sv.root.setPosition(0, -24, 0);
         this.scrollView = sv.scroll;
         this.scrollContent = sv.content;
