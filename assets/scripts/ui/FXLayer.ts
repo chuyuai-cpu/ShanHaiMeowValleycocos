@@ -130,17 +130,19 @@ export class FXLayer {
             if (old.isValid) old.destroy();
         }
         const msg = `${speaker}：${text}`;
-        const bw = Math.min(460, Math.max(200, msg.length * 13 + 34));
-        const bh = msg.length > 26 ? 56 : 40;
+        const bw = Math.min(540, Math.max(240, msg.length * 19 + 46));
+        const multiLine = msg.length > 22;
+        const bh = multiLine ? 76 : 52;
         const bNode = makeNode('Bubble', bw, bh, this.bubbleLayer);
-        bNode.setWorldPosition(worldPos.clone().add(new Vec3(0, 46, 0)));
+        bNode.setWorldPosition(worldPos.clone().add(new Vec3(0, 56, 0)));
         const pos = bNode.position;
         const halfW = this.w / 2 - 20;
         const clampedX = Math.max(-halfW + bw / 2, Math.min(halfW - bw / 2, pos.x));
         bNode.setPosition(clampedX, pos.y, 0);
 
-        drawBox(bNode, bw, bh, '#FFFDF8F2', UITheme.COL_WOOD, 14, 2, 2);
-        makeLabel(bNode, msg, 13, UITheme.COL_INK, bw - 22, bh - 8, HorizontalTextAlignment.CENTER, msg.length > 26);
+        drawBox(bNode, bw, bh, '#FFFDF5FA', '#7D512C', 16, 2.5, 2);
+        const lbl = makeLabel(bNode, msg, 18, UITheme.COL_WOOD_DARK, bw - 30, bh - 10, HorizontalTextAlignment.CENTER, multiLine);
+        lbl.node.setPosition(0, 0, 0);
 
         const op = bNode.addComponent(UIOpacity);
         op.opacity = 255;
@@ -149,7 +151,7 @@ export class FXLayer {
             .to(0.12, { scale: new Vec3(1, 1, 1) })
             .start();
         tween(op)
-            .delay(2.4)
+            .delay(3.0)
             .to(0.4, { opacity: 0 })
             .call(() => { if (bNode.isValid) bNode.destroy(); })
             .start();

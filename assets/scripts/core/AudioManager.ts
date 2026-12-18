@@ -1,4 +1,4 @@
-import { Game, game, Input, input } from 'cc';
+import { AudioClip, AudioSource, director, Game, game, Input, input, Node, resources } from 'cc';
 
 type WaveType = OscillatorType | 'noise';
 
@@ -12,6 +12,11 @@ class AudioManagerImpl {
     private noiseBuffer: AudioBuffer | null = null;
     private bgmTimer: ReturnType<typeof setInterval> | null = null;
     private bgmStep = 0;
+    private bgmSource: AudioSource | null = null;
+    private bgmNode: Node | null = null;
+    private bgmClip: AudioClip | null = null;
+    private bgmLoading = false;
+    private bgmLoadFailed = false;
     private lifecycleBound = false;
 
     private bindLifecycle(): void {
@@ -23,11 +28,15 @@ class AudioManagerImpl {
             if (c && c.state === 'suspended') {
                 c.resume().catch(() => {});
             }
+            if (this.bgmEnabled) {
+                this.startBgm();
+            }
         };
         input.on(Input.EventType.TOUCH_START, wake, this);
         game.on(Game.EVENT_SHOW, wake, this);
         game.on(Game.EVENT_HIDE, () => {
             this.stopBgmLoop();
+            this.bgmSource?.pause();
             this.ctx?.suspend().catch(() => {});
         }, this);
     }
@@ -62,14 +71,22 @@ class AudioManagerImpl {
         if (this.ctx.state === 'suspended') {
             this.ctx.resume().catch(() => {});
         }
-        if (this.bgmEnabled && !this.bgmTimer) {
-            this.startBgmLoop();
+        if (this.bgmEnabled) {
+            this.startBgm();
         }
         return this.ctx;
     }
 
     destroy(): void {
         this.stopBgmLoop();
+        if (this.bgmSource) {
+            this.bgmSource.stop();
+            this.bgmSource = null;
+        }
+        if (this.bgmNode && this.bgmNode.isValid) {
+            this.bgmNode.destroy();
+            this.bgmNode = null;
+        }
         input.off(Input.EventType.TOUCH_START);
         if (this.ctx) {
             this.ctx.close().catch(() => {});
@@ -83,8 +100,9 @@ class AudioManagerImpl {
         this.enabled = v;
         if (!v) {
             this.stopBgmLoop();
-        } else if (this.bgmEnabled && this.ctx) {
-            this.startBgmLoop();
+            this.bgmSource?.pause();
+        } else if (this.bgmEnabled) {
+            this.startBgm();
         }
     }
 
@@ -92,10 +110,66 @@ class AudioManagerImpl {
         this.bgmEnabled = v;
         if (!v) {
             this.stopBgmLoop();
+            this.bgmSource?.pause();
         } else if (this.enabled) {
-            const ctx = this.ensureCtx();
-            if (ctx) this.startBgmLoop();
+            this.ensureCtx();
+            this.startBgm();
         }
+    }
+
+    private ensureBgmSource(): AudioSource | null {
+        if (this.bgmSource && this.bgmSource.isValid) return this.bgmSource;
+        const scene = director.getScene();
+        if (!scene) return null;
+        const node = new Node('BgmPlayer');
+        scene.addChild(node);
+        director.addPersistRootNode(node);
+        const src = node.addComponent(AudioSource);
+        src.loop = true;
+        src.volume = 0.42;
+        src.playOnAwake = false;
+        this.bgmNode = node;
+        this.bgmSource = src;
+        return src;
+    }
+
+    private startBgm(): void {
+        if (!this.enabled || !this.bgmEnabled) return;
+        if (this.bgmClip && this.bgmClip.isValid) {
+            this.stopBgmLoop();
+            const src = this.ensureBgmSource();
+            if (src) {
+                if (src.clip !== this.bgmClip) src.clip = this.bgmClip;
+                src.loop = true;
+                src.volume = 0.42;
+                if (!src.playing) src.play();
+            }
+            return;
+        }
+        if (this.bgmLoadFailed) {
+            this.startBgmLoop();
+            return;
+        }
+        if (this.bgmLoading) return;
+        this.bgmLoading = true;
+        resources.load('audio/bgm_pastoral', AudioClip, (err, clip) => {
+            this.bgmLoading = false;
+            if (err || !clip) {
+                this.bgmLoadFailed = true;
+                if (this.enabled && this.bgmEnabled) this.startBgmLoop();
+                return;
+            }
+            this.bgmClip = clip;
+            this.stopBgmLoop();
+            if (!this.enabled || !this.bgmEnabled) return;
+            const src = this.ensureBgmSource();
+            if (src) {
+                src.clip = clip;
+                src.loop = true;
+                src.volume = 0.42;
+                src.play();
+            }
+        });
     }
 
     private startBgmLoop(): void {

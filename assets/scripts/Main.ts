@@ -69,6 +69,8 @@ export class Main extends Component {
     private speedBtn!: { node: Node; label: Label; sprite: Sprite };
     private soundBtn!: { node: Node; label: Label; sprite: Sprite };
     private bgmBtn!: { node: Node; label: Label; sprite: Sprite };
+    private hudY = 0;
+    private mapSignRoot!: Node;
     private mapBtns: Map<string, { node: Node; sprite: Sprite; label: Label; setActiveState: (active: boolean, unlocked: boolean) => void }> = new Map();
 
     private drylandStage!: Node;
@@ -193,6 +195,7 @@ export class Main extends Component {
 
         // 2. Healing Wood-Frame Top HUD aligned to 03_linggu_town_layer_1.png (720×1280)
         const hudY = topY - 56;
+        this.hudY = hudY;
         const topHud = makeNode('TopHUD', 720, 96, root);
         topHud.setPosition(0, hudY, 0);
 
@@ -209,8 +212,8 @@ export class Main extends Component {
         this.xpBar = makeProgressBar(leftBar, 53, 8, '#F0B64B', '#4A2B1200');
         this.xpBar.root.setPosition(-88, -10, 0);
 
-        this.goldLbl = makeLabel(leftBar, '120', 18, '#FFFDF5', 132, 26, HorizontalTextAlignment.LEFT, false, '#4A2B12', 1.8);
-        this.goldLbl.node.setPosition(90, 0, 0);
+        this.goldLbl = makeLabel(leftBar, '120', 19, '#FFFDF5', 130, 26, HorizontalTextAlignment.CENTER, false, '#4A2B12', 1.8);
+        this.goldLbl.node.setPosition(82, 0, 0);
 
         // Right weather parchment plaque (114:54 aspect ratio)
         const weatherPlaque = makeNode('WeatherPlaque', 118, 56, topHud);
@@ -245,6 +248,7 @@ export class Main extends Component {
         // 3. Full-Width Horizontal Braided Rope + Hanging Map Tabs (03_linggu_town_layer_1.png style)
         const mapSignRoot = makeNode('MapSignboards', 720, 96, root);
         mapSignRoot.setPosition(0, hudY - 82, 0);
+        this.mapSignRoot = mapSignRoot;
 
         const rope = makeNode('RopeStrip', 720, 19, mapSignRoot);
         rope.setPosition(0, 16, 0);
@@ -307,6 +311,8 @@ export class Main extends Component {
         this.buildDrylandStage(stageRoot, stageW, stageH);
         this.townStageUI = new TownStageUI(stageRoot, stageW - 8, stageH - 8);
         this.buildChengnanStage(stageRoot, stageW, stageH);
+        // Ensure hanging rope map tabs visually overlap the top rim of TownWoodBacking just like 03_linggu_town.jpg
+        this.mapSignRoot.setSiblingIndex(stageRoot.getSiblingIndex() + 1);
 
         // Bottom Controls Row: Left Wooden Seed Tray (with clipped horizontal scroll) + Right Staggered Triangle Orbs
         this.bottomControlsRow = makeNode('BottomControlsRow', 720, 184, root);
@@ -594,6 +600,10 @@ export class Main extends Component {
         this.drylandStage.active = reg === 'dryland';
         this.townStageUI.root.active = reg === 'town';
         this.chengnanStage.active = reg === 'chengnan';
+        if (this.mapSignRoot) {
+            // In 灵谷镇, lower the braided rope tabs to showcase the sunset stone bridge & blossoms above the wood board
+            this.mapSignRoot.setPosition(0, reg === 'town' ? this.hudY - 315 : this.hudY - 82, 0);
+        }
         this.valleyBg.setRegionAndWeather(reg, GameState.S.weather);
 
         if (reg === 'dryland') {

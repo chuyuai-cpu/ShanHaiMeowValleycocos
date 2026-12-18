@@ -127,6 +127,12 @@ export const UIArt = {
     TAB_SIGN_ACTIVE_V2: 'textures/ui_linggu/tab_sign_active_v2',
     TOP_HUD_LEFT_V2: 'textures/ui_linggu/top_hud_left_v2',
     TOP_HUD_WEATHER_V2: 'textures/ui_linggu/top_hud_weather_v2',
+    STORY_BG_V2: 'textures/ui_story/story_bg_v2',
+    STORY_CARD_FRAME_V2: 'textures/ui_story/story_card_frame_v2',
+    STORY_PORTRAIT_CHEN_V2: 'textures/ui_story/story_portrait_chen_v2',
+    STORY_BTN_CHOICE_V2: 'textures/ui_story/story_btn_choice_v2',
+    STORY_BTN_NEXT_V2: 'textures/ui_story/story_btn_next_v2',
+    STORY_RIBBON_LOC_V2: 'textures/ui_story/story_ribbon_loc_v2',
 };
 
 export type BtnStyle = 'prime' | 'leaf' | 'water' | 'ghost' | 'danger';
@@ -146,8 +152,13 @@ export function loadGlobalRoundedFont(): void {
         globalRoundedFont = font;
         for (const lbl of pendingFontLabels) {
             if (lbl && lbl.isValid) {
+                const ui = lbl.getComponent(UITransform);
+                const prevSz = ui ? ui.contentSize.clone() : null;
                 lbl.useSystemFont = false;
                 lbl.font = font;
+                if (ui && prevSz && prevSz.width > 0 && prevSz.height > 0) {
+                    ui.setContentSize(prevSz.width, prevSz.height);
+                }
             }
         }
         pendingFontLabels.length = 0;
@@ -348,6 +359,11 @@ export function makeLabel(
     }
     if (outlineHex) {
         setLabelOutline(lbl, outlineHex, outlineWidth);
+    }
+    // Cocos 3.8.8 guard: re-apply explicit contentSize after Label/font setup so width never collapses to 100px
+    const ui = node.getComponent(UITransform);
+    if (ui && (w > 0 || h > 0)) {
+        ui.setContentSize(w || 100, h || fontSize + 8);
     }
     return lbl;
 }

@@ -31,12 +31,20 @@ export class TownStageUI {
     constructor(parent: Node, w: number, h: number) {
         this.width = w;
         this.root = makeNode('TownStage', w, h, parent);
-        // Keep clear of the horizontal rope-hanging map tabs while showcasing the sunset bridge & blossoms
-        const topClear = Math.min(220, Math.max(150, Math.floor(h * 0.24)));
-        const bottomExtend = 162;
+        // Keep clear of the horizontal rope-hanging map tabs while showcasing the sunset bridge & blossoms.
+        // Add a unified warm wooden backing board behind the 3 frames running flush to the bottom dock.
+        // Flush right underneath the lowered rope tabs (hudY - 315) so sunset bridge shines above & zero river gap below!
+        const topClear = Math.min(344, Math.max(220, Math.floor(h * 0.36)));
+        const bottomExtend = 178;
         const viewH = Math.max(440, h - topClear + bottomExtend);
-        const svRes = makeScrollView(this.root, w, viewH, 12, 8);
-        svRes.root.setPosition(0, (-topClear - bottomExtend) / 2, 0);
+        const svY = (-topClear - bottomExtend) / 2;
+
+        const woodBack = makeNode('TownWoodBacking', w - 6, viewH + 20, this.root);
+        woodBack.setPosition(0, svY - 6, 0);
+        drawBox(woodBack, w - 6, viewH + 20, '#8A5E3B', '#5A381C', 18, 3);
+
+        const svRes = makeScrollView(this.root, w, viewH, 6, 6);
+        svRes.root.setPosition(0, svY, 0);
         this.sv = svRes.scroll;
         this.content = svRes.content;
     }
@@ -114,8 +122,9 @@ export class TownStageUI {
         for (const [key, name, place] of npcs) {
             const card = makeNode('NpcCard', cw - 16, 56, this.content);
             drawBox(card, cw - 16, 56, '#FAF1DFF5', '#B99262', 14, 1.8);
-            const l = makeLabel(card, `${name} · ${place}`, 15, UITheme.COL_WOOD_DARK, cw - 170, 26, HorizontalTextAlignment.LEFT);
-            l.node.setPosition(-50, 0, 0);
+            const l = makeLabel(card, `${name} · ${place}`, 16, UITheme.COL_WOOD_DARK, cw - 170, 28, HorizontalTextAlignment.LEFT);
+            l.getComponent(UITransform)!.setContentSize(cw - 170, 28);
+            l.node.setPosition(-54, 0, 0);
             const b = this.makeTownBtn(card, 102, 34, '聊两句', 'wood', 13, () => {
                 AudioManager.playClick();
                 GameState.talkToTownNpc(key);
@@ -350,13 +359,13 @@ export class TownStageUI {
         const sp = applyPanelSprite(frame, UIArt.TOWN_FRAME_SHOP, false);
         sp.trim = false;
 
-        const innerW = cw - 92;
-        const innerH = fh - 86;
+        const innerW = cw - 114;
+        const innerH = fh - 104;
         const card = makeNode('ShopInner', innerW, innerH, frame);
-        card.setPosition(0, -10, 0);
+        card.setPosition(0, -8, 0);
         drawBox(card, innerW, innerH, '#FDF7EA', '#D2B892', 12, 1.4);
 
-        const iconSz = Math.min(72, innerH - 10);
+        const iconSz = Math.min(62, innerH - 10);
         const icon = makeNode('ShopIcon', iconSz, iconSz, card);
         icon.setPosition(-innerW / 2 + iconSz / 2 + 12, 0, 0);
         const isp = applyPanelSprite(icon, UIArt.SHOP_BAICAO_V2, false);
@@ -375,17 +384,19 @@ export class TownStageUI {
         tagLbl.overflow = Label.Overflow.NONE;
 
         const desc = unlk ? sh.desc : `${sh.lockTip}`;
-        const descW = innerW - iconSz - 160;
-        const dLbl = makeLabel(card, desc, 13, '#6E4C2D', descW, 24, HorizontalTextAlignment.LEFT);
-        dLbl.overflow = Label.Overflow.SHRINK;
-        dLbl.node.setPosition(tLeft + descW / 2, -16, 0);
+        const descW = innerW - iconSz - 154;
+        const dLbl = makeLabel(card, desc, 14, '#5E3D22', descW, 42, HorizontalTextAlignment.LEFT, true);
+        dLbl.overflow = Label.Overflow.CLAMP;
+        dLbl.lineHeight = 19;
+        dLbl.getComponent(UITransform)!.setContentSize(descW, 42);
+        dLbl.node.setPosition(tLeft + descW / 2, -18, 0);
 
         const acceptedItems = GameData.INV_ORDER.filter((id) => (GameState.S.inv[id] || 0) > 0 && GameState.townShopAccepts(sh.id, id));
         const btnTxt = !unlk ? '未解锁' : (acceptedItems.length > 0 ? '出售1件' : '暂无货');
         const goBtn = this.makeTownBtn(
             card,
-            98,
-            38,
+            94,
+            34,
             btnTxt,
             unlk && acceptedItems.length > 0 ? 'gold' : 'muted',
             13,
@@ -408,57 +419,115 @@ export class TownStageUI {
     private buildShopCard(cw: number, sh: typeof GameData.TOWN_SHOPS[number]): void {
         const unlk = GameState.isTownShopUnlocked(sh.id);
         const acceptedItems = GameData.INV_ORDER.filter((id) => (GameState.S.inv[id] || 0) > 0 && GameState.townShopAccepts(sh.id, id));
-        const h = !unlk ? 88 : (acceptedItems.length > 0 ? 88 + acceptedItems.length * 40 : 84);
-        const card = makeNode('ShopCard', cw, h, this.content);
-        drawBox(card, cw, h, unlk ? '#FAF1DFF5' : '#EDE2CEE8', '#B99262', 14, 1.8);
-
-        const topY = h / 2 - 24;
-        const npc = GameData.getTownNpc(sh.npc);
-        const title = `${sh.n} (${sh.priceMul.toFixed(2)}×)${sh.hidden ? ' ★隐藏' : ''}`;
-        const tLbl = makeLabel(card, title, 15, UITheme.COL_WOOD_DARK, cw - 170, 24, HorizontalTextAlignment.LEFT);
-        tLbl.node.setPosition(-70, topY, 0);
-
-        const npcLbl = makeLabel(card, npc ? npc.n : '', 12, UITheme.COL_INKS, 140, 22, HorizontalTextAlignment.RIGHT);
-        npcLbl.node.setPosition(cw / 2 - 86, topY, 0);
 
         let descText = sh.desc;
+        let progText = '';
         if (!unlk) {
             if (sh.hidden) {
                 const have = GameState.S.crop_harvested[sh.unlockCrop || ''] || 0;
                 const crop = GameData.getCrop(sh.unlockCrop || '');
-                descText = `未解锁：累计收获 ${sh.unlockNeed} 株「${crop ? crop.n : sh.unlockCrop}」（当前 ${have}/${sh.unlockNeed}）`;
+                descText = `隐藏商铺：累计收获 ${sh.unlockNeed} 株「${crop ? crop.n : sh.unlockCrop}」后解锁`;
+                progText = `进度 ${have}/${sh.unlockNeed}`;
             } else {
                 const st = GameState.getTownShopReqStatus(sh.id);
-                descText = `${sh.lockTip}（当前 ${st.cur}/${st.need}，需Lv.${st.req_lv}）`;
+                descText = sh.lockTip;
+                progText = `进度 ${st.cur}/${st.need} · 需 Lv.${st.req_lv}`;
             }
         }
-        const dLbl = makeLabel(card, descText, 12, UITheme.COL_INKS, cw - 36, 30, HorizontalTextAlignment.LEFT, true);
-        dLbl.node.setPosition(0, topY - 28, 0);
 
-        if (unlk) {
-            if (acceptedItems.length === 0) {
-                const el = makeLabel(card, '仓库暂无本店收购的货物', 12, UITheme.COL_INKS, cw - 36, 22, HorizontalTextAlignment.LEFT);
-                el.node.setPosition(0, topY - 54, 0);
-            } else {
-                acceptedItems.forEach((itemId, idx) => {
-                    const y = topY - 56 - idx * 38;
-                    const have = GameState.S.inv[itemId];
-                    const p = GameState.townPriceOf(sh.id, itemId);
-                    const il = makeLabel(card, `${GameState.ITEMS[itemId].n} ×${have} (${p}金/件)`, 13, UITheme.COL_INK, cw - 216, 24, HorizontalTextAlignment.LEFT);
-                    il.node.setPosition(-90, y, 0);
+        const descW = cw - 64;
+        const charsPerLine = Math.max(20, Math.floor(descW / 15));
+        const descLines = Math.max(1, Math.ceil(descText.length / charsPerLine));
+        const descBoxH = Math.max(28, descLines * 22 + 4);
+        const sellH = unlk ? (acceptedItems.length > 0 ? acceptedItems.length * 42 + 8 : 30) : 28;
+        const innerH = 44 + descBoxH + sellH + 14;
+        const outerH = innerH + 12;
 
-                    const b1 = this.makeTownBtn(card, 76, 30, '卖1件', 'wood', 12, () => {
-                        AudioManager.playClick();
-                        GameState.sellToTownShop(sh.id, itemId, 1);
-                    });
-                    b1.setPosition(cw / 2 - 144, y, 0);
-                    const bAll = this.makeTownBtn(card, 82, 30, '全售', 'gold', 12, () => {
-                        AudioManager.playClick();
-                        GameState.sellToTownShop(sh.id, itemId, have);
-                    });
-                    bAll.setPosition(cw / 2 - 58, y, 0);
+        // Unified warm wood outer border + cream parchment inner card matching 03_linggu_town.jpg
+        const outer = makeNode('ShopCard', cw, outerH, this.content);
+        drawBox(outer, cw, outerH, unlk ? '#9A6D46' : '#7D5B3E', '#523217', 16, 2.2);
+
+        const card = makeNode('Inner', cw - 14, innerH, outer);
+        drawBox(card, cw - 14, innerH, unlk ? '#FDF7EA' : '#F3E9D6', unlk ? '#D2B892' : '#C4AC88', 12, 1.4);
+
+        const innerW = cw - 14;
+        const topY = innerH / 2 - 24;
+        const npc = GameData.getTownNpc(sh.npc);
+
+        // Left title (anchor left edge cleanly so badge never overlaps regardless of shop name length!)
+        const titleW = Math.max(82, sh.n.length * 20 + 8);
+        const tLbl = makeLabel(card, sh.n, 18, UITheme.COL_WOOD_DARK, titleW, 28, HorizontalTextAlignment.LEFT);
+        tLbl.overflow = Label.Overflow.NONE;
+        const tUI = tLbl.getComponent(UITransform)!;
+        tUI.setAnchorPoint(0, 0.5);
+        tUI.setContentSize(titleW, 28);
+        const titleLeftX = -innerW / 2 + 20;
+        tLbl.node.setPosition(titleLeftX, topY, 0);
+
+        // Golden/coral price multiplier pill placed cleanly to the right of the title
+        const tag = makeNode('MulTag', 100, 24, card);
+        tag.setPosition(titleLeftX + titleW + 58, topY, 0);
+        drawBox(tag, 100, 24, sh.hidden ? '#F6D5C8' : '#FBE29D', sh.hidden ? '#B9644C' : '#D29B3F', 10, 1.2);
+        const tagLbl = makeLabel(
+            tag,
+            sh.hidden ? `${sh.priceMul.toFixed(2)}× 隐藏` : `高价 ${sh.priceMul.toFixed(2)}×`,
+            12,
+            sh.hidden ? '#7A2E1A' : '#6E3C0C',
+            88,
+            20,
+            HorizontalTextAlignment.CENTER
+        );
+        tagLbl.overflow = Label.Overflow.NONE;
+
+        // Right NPC badge
+        if (npc) {
+            const npcPill = makeNode('NpcBadge', 112, 26, card);
+            npcPill.setPosition(innerW / 2 - 70, topY, 0);
+            drawBox(npcPill, 112, 26, '#EFE2C9', '#CDB28C', 11, 1.1);
+            const npcLbl = makeLabel(npcPill, npc.n, 13, '#5E3D22', 102, 22, HorizontalTextAlignment.CENTER);
+            npcLbl.overflow = Label.Overflow.NONE;
+        }
+
+        // Full-width wrapped description (readable 14px, never collapses to 100px!)
+        const dY = topY - 22 - descBoxH / 2;
+        const dLbl = makeLabel(card, descText, 14, '#5E3D22', descW, descBoxH, HorizontalTextAlignment.LEFT, true);
+        dLbl.lineHeight = 21;
+        dLbl.overflow = Label.Overflow.CLAMP;
+        dLbl.getComponent(UITransform)!.setContentSize(descW, descBoxH);
+        dLbl.node.setPosition(0, dY, 0);
+
+        const bottomTop = dY - descBoxH / 2 - 6;
+        if (!unlk) {
+            const pPill = makeNode('ProgPill', 210, 24, card);
+            pPill.setPosition(-innerW / 2 + 123, bottomTop - 10, 0);
+            drawBox(pPill, 210, 24, '#E7D8BD', '#C5AE8A', 10, 1.0);
+            const pLbl = makeLabel(pPill, `🔒 ${progText}`, 13, '#6E4C2D', 196, 20, HorizontalTextAlignment.CENTER);
+            pLbl.overflow = Label.Overflow.NONE;
+        } else if (acceptedItems.length === 0) {
+            const el = makeLabel(card, '仓库暂无本店收购的货物', 13, '#8B6642', descW, 24, HorizontalTextAlignment.LEFT);
+            el.getComponent(UITransform)!.setContentSize(descW, 24);
+            el.node.setPosition(0, bottomTop - 12, 0);
+        } else {
+            acceptedItems.forEach((itemId, idx) => {
+                const y = bottomTop - 18 - idx * 42;
+                const have = GameState.S.inv[itemId];
+                const p = GameState.townPriceOf(sh.id, itemId);
+                const rowW = innerW - 36;
+                const il = makeLabel(card, `${GameState.ITEMS[itemId].n} ×${have}  (${p}金/件)`, 14, UITheme.COL_INK, rowW - 190, 26, HorizontalTextAlignment.LEFT);
+                il.getComponent(UITransform)!.setContentSize(rowW - 190, 26);
+                il.node.setPosition(-innerW / 2 + 18 + (rowW - 190) / 2, y, 0);
+
+                const b1 = this.makeTownBtn(card, 78, 32, '卖1件', 'wood', 13, () => {
+                    AudioManager.playClick();
+                    GameState.sellToTownShop(sh.id, itemId, 1);
                 });
-            }
+                b1.setPosition(innerW / 2 - 146, y, 0);
+                const bAll = this.makeTownBtn(card, 84, 32, '全售', 'gold', 13, () => {
+                    AudioManager.playClick();
+                    GameState.sellToTownShop(sh.id, itemId, have);
+                });
+                bAll.setPosition(innerW / 2 - 58, y, 0);
+            });
         }
     }
 }
