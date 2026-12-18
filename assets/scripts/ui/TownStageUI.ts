@@ -52,10 +52,10 @@ export class TownStageUI {
         this.content = svRes.content;
 
         // Cute floating scroll-down guide pill resting right above bottom dock
-        const baseY = -h / 2 - 148;
+        const baseY = -h / 2 - 154;
         this.scrollHint = makeNode('TownScrollHint', 252, 34, this.root);
         this.scrollHint.setPosition(0, baseY, 0);
-        drawBox(this.scrollHint, 252, 34, '#5A381CE0', '#E8C27A', 17, 1.5, 1);
+        drawBox(this.scrollHint, 252, 34, '#4A2C14EE', '#E8C27A', 17, 1.6, 1);
         const hLbl = makeLabel(this.scrollHint, '下滑查看更多商铺与街坊 ⌄', 14, '#FFF8E6', 236, 26, HorizontalTextAlignment.CENTER);
         hLbl.overflow = Label.Overflow.NONE;
         this.scrollHintOp = this.scrollHint.addComponent(UIOpacity);
@@ -63,7 +63,7 @@ export class TownStageUI {
 
         // Gentle breathing bob
         tween(this.scrollHint)
-            .to(0.75, { position: new Vec3(0, baseY + 6, 0) }, { easing: 'sineInOut' })
+            .to(0.75, { position: new Vec3(0, baseY + 5, 0) }, { easing: 'sineInOut' })
             .to(0.75, { position: new Vec3(0, baseY, 0) }, { easing: 'sineInOut' })
             .union()
             .repeatForever()
@@ -253,9 +253,9 @@ export class TownStageUI {
             const btnH = 28;
             if (!info.unlocked) {
                 const cost = GameData.BLOCK_COSTS[bi];
-                const b = this.makeTownBtn(cell, btnW, btnH, `扩建 ${GameData.fmtNum(cost)}`, 'wood', 11, () => {
+                const b = this.makeTownBtn(cell, btnW, btnH, `勘探 ${GameData.fmtNum(cost)}`, 'wood', 11, () => {
                     AudioManager.playClick();
-                    GameState.unlockBlock(bi);
+                    GameState.emit('reclaim_preview_requested', 'block', bi);
                 });
                 b.setPosition(txCenterX, -cellH * 0.18, 0);
             } else if (info.soil_tier === 0) {

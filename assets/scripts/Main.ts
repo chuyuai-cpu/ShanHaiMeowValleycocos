@@ -415,7 +415,7 @@ export class Main extends Component {
             tabNode.on(Button.EventType.CLICK, () => {
                 AudioManager.playClick();
                 if (!GameState.S.blocks[bi].unlocked) {
-                    GameState.unlockBlock(bi);
+                    this.showReclaimBlockModal(bi);
                 } else {
                     GameState.setActiveBlock(bi);
                 }
@@ -556,6 +556,9 @@ export class Main extends Component {
         });
         GameState.on('story_dialog_requested', (script: StoryScript, tag: string) => this.storyDialog.startScript(script, tag));
         GameState.on('gift_picker_requested', (hid: string) => this.showGiftPickerModal(hid));
+        GameState.on('reclaim_preview_requested', (kind: string, idx: number) => {
+            if (kind === 'block') this.showReclaimBlockModal(idx);
+        });
         GameState.on('game_won', () => this.showWinModal());
         GameState.on('beast_bubble_requested', (bid: string, text: string) => {
             const b = GameData.getBeast(bid);
@@ -1064,6 +1067,110 @@ export class Main extends Component {
             AudioManager.playClick();
             finish();
         });
+    }
+
+    private showReclaimBlockModal(bi: number): void {
+        if (!GameState.S || bi < 0 || bi >= GameData.BLOCK_COUNT) return;
+        if (GameState.S.blocks[bi].unlocked) {
+            GameState.setActiveBlock(bi);
+            return;
+        }
+        const cost = GameData.BLOCK_COSTS[bi];
+        const gold = GameState.S.gold;
+        const canAfford = gold >= cost;
+
+        const card = this.openModal(610, 510, true);
+        const plaque = makeNode('Plaque', 320, 52, card);
+        plaque.setPosition(0, 240, 0);
+        applyPanelSprite(plaque, UIArt.WOOD_PLAQUE, true);
+        makeLabel(plaque, `第 ${bi + 1} 大格 · 荒地勘探`, 20, '#FFFDF7', 296, 32, HorizontalTextAlignment.CENTER, false, '#6E3C0C', 1.8);
+
+        makeLabel(
+            card,
+            '共 12 块未开垦荒田待开荒 · 支付费用即可全部开垦',
+            14,
+            '#6E4C2D',
+            540,
+            26,
+            HorizontalTextAlignment.CENTER
+        ).node.setPosition(0, 186, 0);
+
+        const previewBox = makeNode('ReclaimPreviewGrid', 488, 224, card);
+        previewBox.setPosition(0, 54, 0);
+        drawBox(previewBox, 488, 224, '#EFE2C9', '#CDB28C', 16, 1.8);
+
+        const cellW = 112;
+        const cellH = 44;
+        const gapX = 10;
+        const gapY = 8;
+        const startX = -((3 * cellW + 2 * gapX) / 2) + cellW / 2;
+        const startY = ((4 * cellH + 3 * gapY) / 2) - cellH / 2;
+        for (let r = 0; r < 4; r++) {
+            for (let c = 0; c < 3; c++) {
+                const cell = makeNode(`P_${r}_${c}`, cellW, cellH, previewBox);
+                cell.setPosition(startX + c * (cellW + gapX), startY - r * (cellH + gapY), 0);
+                drawBox(cell, cellW, cellH, '#DFD2B8', '#B89E79', 8, 1.3);
+                const lockIc = makeNode('Lock', 18, 18, cell);
+                lockIc.setPosition(-28, 0, 0);
+                loadSprite(lockIc.addComponent(Sprite), UIArt.BLOCK_LOCK_MINI, false);
+                makeLabel(cell, '未开垦', 12, '#6E4C2D', 58, 20, HorizontalTextAlignment.CENTER).node.setPosition(10, 0, 0);
+            }
+        }
+
+        const feeCard = makeNode('FeeCard', 488, 62, card);
+        feeCard.setPosition(0, -104, 0);
+        drawBox(feeCard, 488, 62, '#FDF7EA', canAfford ? '#D2B892' : '#C98A7A', 12, 1.5);
+        makeLabel(
+            feeCard,
+            `全部开垦费用：${GameData.fmtNum(cost)} 金币`,
+            16,
+            UITheme.COL_WOOD_DARK,
+            260,
+            26,
+            HorizontalTextAlignment.LEFT
+        ).node.setPosition(-96, 12, 0);
+        makeLabel(
+            feeCard,
+            canAfford
+                ? `当前持有 ${GameData.fmtNum(gold)} 金币（条件已满足）`
+                : `当前持有 ${GameData.fmtNum(gold)} 金币（还差 ${GameData.fmtNum(cost - gold)} 金）`,
+            13,
+            canAfford ? UITheme.COL_LEAF_DARK : UITheme.COL_BAD,
+            450,
+            22,
+            HorizontalTextAlignment.LEFT
+        ).node.setPosition(-1, -14, 0);
+
+        makeButton(card, 180, 48, '暂不开垦', 'ghost', 15, () => {
+            AudioManager.playClick();
+            this.closeModal();
+        }).node.setPosition(-144, -184, 0);
+
+        const confirmBtn = makeButton(
+            card,
+            284,
+            48,
+            canAfford ? `支付 ${GameData.fmtNum(cost)} 金 · 全部开垦` : '金币不足',
+            canAfford ? 'prime' : 'ghost',
+            15,
+            () => {
+                if (!canAfford) {
+                    AudioManager.playError();
+                    GameState.emit('toast_requested', `金币不足，还差 ${GameData.fmtNum(cost - gold)} 金币`, 'bad');
+                    return;
+                }
+                const ok = GameState.unlockBlock(bi);
+                if (ok) {
+                    this.closeModal();
+                    GameState.setActiveBlock(bi);
+                    this.fxLayer.spawnConfetti(34);
+                    this.fxLayer.spawnFlyCoins(this.goldPillNode.worldPosition.clone(), this.node.worldPosition.clone(), 6);
+                    this.showBanner(`开垦礼成 · 第 ${bi + 1} 大格`, '12 块全新灵田已就绪，支持黄土 → 黑土 → 红土升级！');
+                }
+            }
+        );
+        confirmBtn.node.setPosition(98, -184, 0);
+        if (!canAfford) confirmBtn.setStyle('ghost', true, true);
     }
 
     private showWinModal(): void {

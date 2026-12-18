@@ -1,4 +1,4 @@
-import { Button, Color, HorizontalTextAlignment, Label, Layout, Node, ScrollView, Sprite, Tween, tween, Vec3 } from 'cc';
+import { Button, HorizontalTextAlignment, Label, Layout, Node, ScrollView, Sprite, Tween, tween, UIOpacity, Vec3 } from 'cc';
 import { AudioManager } from '../core/AudioManager';
 import { GameState } from '../core/GameState';
 import { GameData } from '../data/GameData';
@@ -7,9 +7,7 @@ import {
     applyPanelSprite,
     destroyChildren,
     drawBox,
-    hexColor,
     loadSprite,
-    makeButton,
     makeLabel,
     makeNode,
     makeProgressBar,
@@ -19,19 +17,13 @@ import {
     UITheme,
 } from './UIHelper';
 
-const TAB_ICONS: Record<string, string> = {
-    market: UIArt.TAB_MARKET,
-    work: UIArt.TAB_WORK,
-    beast: UIArt.TAB_BEAST,
-    build: UIArt.TAB_BUILD,
-    quest: UIArt.TAB_QUEST,
-};
-
 interface DockTabItem {
     node: Node;
     activeBg: Node;
     dot: Node;
 }
+
+type TownBtnVariant = 'wood' | 'gold' | 'water' | 'muted';
 
 export class PanelController {
     readonly navRoot: Node;
@@ -41,6 +33,10 @@ export class PanelController {
     private tabItems: Map<string, DockTabItem> = new Map();
     private scrollView: ScrollView;
     private scrollContent: Node;
+    private scrollHint: Node;
+    private scrollHintLbl: Label;
+    private scrollHintOp: UIOpacity;
+    private hintVisible = false;
     private liveUpdaters: Array<() => void> = [];
     private lastTab = '';
     private _open = false;
@@ -123,6 +119,37 @@ export class PanelController {
         this.scrollView = sv.scroll;
         this.scrollContent = sv.content;
 
+        // Unified floating scroll-down guide pill matching 灵谷镇 visual & interaction
+        const hintBaseY = -drawerH / 2 + 42;
+        this.scrollHint = makeNode('PanelScrollHint', 238, 34, this.drawerCard);
+        this.scrollHint.setPosition(0, hintBaseY, 0);
+        drawBox(this.scrollHint, 238, 34, '#4A2C14EE', '#E8C27A', 17, 1.6, 1);
+        this.scrollHintLbl = makeLabel(this.scrollHint, '下滑查看更多内容 ⌄', 14, '#FFF8E6', 222, 26, HorizontalTextAlignment.CENTER);
+        this.scrollHintLbl.overflow = Label.Overflow.NONE;
+        this.scrollHintOp = this.scrollHint.addComponent(UIOpacity);
+        this.scrollHintOp.opacity = 0;
+        this.scrollHint.active = false;
+
+        tween(this.scrollHint)
+            .to(0.75, { position: new Vec3(0, hintBaseY + 5, 0) }, { easing: 'sineInOut' })
+            .to(0.75, { position: new Vec3(0, hintBaseY, 0) }, { easing: 'sineInOut' })
+            .union()
+            .repeatForever()
+            .start();
+
+        const hBtn = this.scrollHint.addComponent(Button);
+        hBtn.transition = Button.Transition.SCALE;
+        hBtn.zoomScale = 0.94;
+        this.scrollHint.on(Button.EventType.CLICK, () => {
+            AudioManager.playClick();
+            const maxOff = this.scrollView.getMaxScrollOffset();
+            this.scrollView.scrollToOffset({ x: 0, y: Math.min(maxOff.y, 400) } as never, 0.35, true);
+        });
+
+        sv.root.on(ScrollView.EventType.SCROLLING, () => {
+            this.syncScrollHintVisibility();
+        });
+
         this.drawerRoot.active = false;
     }
 
@@ -145,6 +172,29 @@ export class PanelController {
         this.refreshNavStyles();
     }
 
+    private syncScrollHintVisibility(immediate = false): void {
+        if (!this._open) return;
+        const maxY = Math.max(0, this.scrollView.getMaxScrollOffset().y);
+        const curY = this.scrollView.getScrollOffset().y;
+        const canScroll = maxY > 36;
+        const shouldShow = canScroll && curY < maxY * 0.42;
+        if (shouldShow === this.hintVisible && !immediate) return;
+        this.hintVisible = shouldShow;
+        if (immediate) {
+            this.scrollHint.active = shouldShow;
+            this.scrollHintOp.opacity = shouldShow ? 240 : 0;
+            return;
+        }
+        if (shouldShow) this.scrollHint.active = true;
+        Tween.stopAllByTarget(this.scrollHintOp);
+        tween(this.scrollHintOp)
+            .to(0.22, { opacity: shouldShow ? 240 : 0 })
+            .call(() => {
+                if (!this.hintVisible) this.scrollHint.active = false;
+            })
+            .start();
+    }
+
     private refreshNavStyles(): void {
         if (!GameState.S) return;
         const curTab = GameState.S.tab || 'market';
@@ -157,28 +207,74 @@ export class PanelController {
         }
     }
 
+    /** Unified crisp flat-drawn card matching 灵谷镇 (TownStageUI). */
     private makeCard(w: number, h: number, locked = false): Node {
         const card = makeNode('Card', w, h, this.scrollContent);
-        applyPanelSprite(card, locked ? UIArt.CARD_LOCKED : UIArt.CARD_PARCHMENT, true);
+        drawBox(card, w, h, locked ? '#EFE5D4' : '#FDF7EA', locked ? '#C4AC88' : '#D2B892', 14, 1.5);
         return card;
+    }
+
+    /** Unified crisp flat-drawn wooden/golden/water/muted pill button matching 灵谷镇 (zero 9-slice squash). */
+    private makeTownBtn(
+        parent: Node,
+        w: number,
+        h: number,
+        text: string,
+        variant: TownBtnVariant,
+        fontSize: number,
+        onClick: () => void,
+        disabled = false
+    ): { node: Node; label: Label; setVariant: (v: TownBtnVariant, isDisabled?: boolean) => void } {
+        const node = makeNode('TownBtn', w, h, parent);
+        const palettes: Record<TownBtnVariant, { fill: string; border: string; txt: string; outline: string }> = {
+            wood: { fill: '#7D512C', border: '#4A2B12', txt: '#FFFDF7', outline: '#3B200B' },
+            gold: { fill: '#F0B64B', border: '#9A5F14', txt: '#4A2609', outline: '' },
+            water: { fill: '#5796BA', border: '#27536E', txt: '#FFFDF7', outline: '#1E435A' },
+            muted: { fill: '#B8A893', border: '#7D6D58', txt: '#4B3A2A', outline: '' },
+        };
+
+        const lbl = makeLabel(node, text, fontSize, palettes[variant].txt, w - 10, h - 2, HorizontalTextAlignment.CENTER, false, palettes[variant].outline || undefined, 1.2);
+        lbl.node.setPosition(0, 1, 0);
+
+        const setVariant = (v: TownBtnVariant, isDisabled = false) => {
+            const p = palettes[isDisabled ? 'muted' : v];
+            drawBox(node, w, h, p.fill, p.border, Math.min(10, Math.floor(h * 0.34)), 1.6, 1);
+            lbl.color = isDisabled ? lbl.color : lbl.color;
+            // Re-apply text color via node helper (hex)
+            const clean = p.txt.replace('#', '');
+            lbl.color.set(
+                parseInt(clean.slice(0, 2), 16) || 0,
+                parseInt(clean.slice(2, 4), 16) || 0,
+                parseInt(clean.slice(4, 6), 16) || 0,
+                255
+            );
+        };
+        setVariant(variant, disabled);
+
+        const btn = node.addComponent(Button);
+        btn.transition = Button.Transition.SCALE;
+        btn.zoomScale = 0.94;
+        node.on(Button.EventType.CLICK, onClick);
+        return { node, label: lbl, setVariant };
     }
 
     private makeIconSlot(parent: Node, x: number, y: number, size: number, iconRes: string): Node {
         const slot = makeNode('IconSlot', size, size, parent);
         slot.setPosition(x, y, 0);
-        applyPanelSprite(slot, UIArt.ICON_SLOT, false);
+        drawBox(slot, size, size, '#F5E8D0', '#D2B892', Math.round(size / 2), 1.4);
         const ic = makeNode('Ic', Math.round(size * 0.72), Math.round(size * 0.72), slot);
         loadSprite(ic.addComponent(Sprite), iconRes, false);
         return slot;
     }
 
     private addSectionHeader(title: string, sub = ''): void {
-        const row = makeNode('SecHdr', 632, 32, this.scrollContent);
+        const row = makeNode('SecHdr', 632, 34, this.scrollContent);
+        drawBox(row, 632, 34, '#EFE2C9', '#CDB28C', 10, 1.2);
         const lbl = makeLabel(row, `❖ ${title}`, 16, UITheme.COL_WOOD_DARK, 300, 26, HorizontalTextAlignment.LEFT);
-        lbl.node.setPosition(-160, 0, 0);
+        lbl.node.setPosition(-148, 0, 0);
         if (sub) {
-            const sl = makeLabel(row, sub, 13, UITheme.COL_INKS, 290, 24, HorizontalTextAlignment.RIGHT);
-            sl.node.setPosition(160, 0, 0);
+            const sl = makeLabel(row, sub, 13, '#6E4C2D', 290, 24, HorizontalTextAlignment.RIGHT);
+            sl.node.setPosition(154, 0, 0);
         }
     }
 
@@ -191,6 +287,15 @@ export class PanelController {
         const curTab = GameState.S.tab || 'market';
         const tdef = GameData.TABS.find((t) => t.id === curTab);
         this.drawerTitleLbl.string = tdef ? `山海 · ${tdef.n}` : '山海面板';
+
+        const hintTexts: Record<string, string> = {
+            market: '下滑查看更多货架与补给 ⌄',
+            work: '下滑查看更多山谷工坊 ⌄',
+            beast: '下滑查看更多山海灵兽 ⌄',
+            build: '下滑查看更多扩建与协作 ⌄',
+            quest: '下滑查看经营收益统计 ⌄',
+        };
+        this.scrollHintLbl.string = hintTexts[curTab] || '下滑查看更多内容 ⌄';
 
         const sameTab = this.lastTab === curTab;
         const prevOffset = sameTab ? this.scrollView.getScrollOffset() : null;
@@ -210,6 +315,7 @@ export class PanelController {
         } else {
             this.scrollView.scrollToTop(0, false);
         }
+        this.syncScrollHintVisibility(true);
     }
 
     updateLive(): void {
@@ -230,19 +336,19 @@ export class PanelController {
             const haveSeed = GameState.S.seeds[c.id] || 0;
             const mod = GameState.S.mods[c.id] || 1.0;
             const tag = mod >= 1.35 ? ' 🔥热销' : '';
-            const tLbl = makeLabel(card, `${c.n}${tag} (库存:${haveSeed})`, 16, UITheme.COL_INK, 310, 24, HorizontalTextAlignment.LEFT);
+            const tLbl = makeLabel(card, `${c.n}${tag} (库存:${haveSeed})`, 16, UITheme.COL_WOOD_DARK, 310, 24, HorizontalTextAlignment.LEFT);
             tLbl.node.setPosition(-66, 18, 0);
 
             const infoText = unlk
                 ? `成熟${GameData.fmtTime(c.grow)} · 售${GameState.priceOf(c.id)}金 · ${c.terrain === 'water' ? '水田' : '旱地'}`
                 : `Lv.${c.unlock} 解锁 (${c.terrain === 'water' ? '城南水田' : '山谷旱地'})`;
-            const sLbl = makeLabel(card, infoText, 13, UITheme.COL_INKS, 326, 22, HorizontalTextAlignment.LEFT);
+            const sLbl = makeLabel(card, infoText, 13, '#6E4C2D', 326, 22, HorizontalTextAlignment.LEFT);
             sLbl.node.setPosition(-58, -14, 0);
 
             if (unlk) {
-                const b1 = makeButton(card, 112, 34, `${c.seed}金×1`, 'leaf', 13, () => GameState.buySeed(c.id, 1));
+                const b1 = this.makeTownBtn(card, 112, 34, `${c.seed}金×1`, 'gold', 13, () => GameState.buySeed(c.id, 1));
                 b1.node.setPosition(234, 18, 0);
-                const b5 = makeButton(card, 112, 34, '×5 批量', 'water', 13, () => GameState.buySeed(c.id, 5));
+                const b5 = this.makeTownBtn(card, 112, 34, '×5 批量', 'water', 13, () => GameState.buySeed(c.id, 5));
                 b5.node.setPosition(234, -20, 0);
             }
         }
@@ -251,14 +357,14 @@ export class PanelController {
         const fertOk = GameState.S.level >= GameData.FERTILIZER_UNLOCK_LEVEL;
         const fertCard = this.makeCard(cw, 78, !fertOk);
         const fHave = GameState.S.supplies.fertilizer || 0;
-        const fl1 = makeLabel(fertCard, `草木滋养灵肥 (库存:${fHave})`, 15, UITheme.COL_INK, 340, 24, HorizontalTextAlignment.LEFT);
+        const fl1 = makeLabel(fertCard, `草木滋养灵肥 (库存:${fHave})`, 15, UITheme.COL_WOOD_DARK, 340, 24, HorizontalTextAlignment.LEFT);
         fl1.node.setPosition(-122, 14, 0);
-        const fl2 = makeLabel(fertCard, fertOk ? '单株产量 +1' : `Lv.${GameData.FERTILIZER_UNLOCK_LEVEL} 解锁`, 13, UITheme.COL_INKS, 340, 22, HorizontalTextAlignment.LEFT);
+        const fl2 = makeLabel(fertCard, fertOk ? '单株产量 +1' : `Lv.${GameData.FERTILIZER_UNLOCK_LEVEL} 解锁`, 13, '#6E4C2D', 340, 22, HorizontalTextAlignment.LEFT);
         fl2.node.setPosition(-122, -14, 0);
         if (fertOk) {
-            const fb1 = makeButton(fertCard, 92, 34, `${GameData.FERTILIZER_DEF.cost}金×1`, 'leaf', 12, () => GameState.buyFertilizer(1));
+            const fb1 = this.makeTownBtn(fertCard, 92, 34, `${GameData.FERTILIZER_DEF.cost}金×1`, 'gold', 12, () => GameState.buyFertilizer(1));
             fb1.node.setPosition(168, 0, 0);
-            const fb5 = makeButton(fertCard, 72, 34, '×5', 'water', 13, () => GameState.buyFertilizer(5));
+            const fb5 = this.makeTownBtn(fertCard, 72, 34, '×5', 'water', 13, () => GameState.buyFertilizer(5));
             fb5.node.setPosition(258, 0, 0);
         }
 
@@ -266,19 +372,19 @@ export class PanelController {
             const pdef = GameData.PEST_DEFS[pid];
             const pCard = this.makeCard(cw, 74, false);
             const pHave = GameState.S.supplies[pdef.potion] || 0;
-            const pl1 = makeLabel(pCard, `${pdef.potionN} (库存:${pHave})`, 15, UITheme.COL_INK, 340, 24, HorizontalTextAlignment.LEFT);
+            const pl1 = makeLabel(pCard, `${pdef.potionN} (库存:${pHave})`, 15, UITheme.COL_WOOD_DARK, 340, 24, HorizontalTextAlignment.LEFT);
             pl1.node.setPosition(-122, 14, 0);
-            const pl2 = makeLabel(pCard, `专治「${pdef.n}」虫害`, 13, UITheme.COL_INKS, 340, 22, HorizontalTextAlignment.LEFT);
+            const pl2 = makeLabel(pCard, `专治「${pdef.n}」虫害`, 13, '#6E4C2D', 340, 22, HorizontalTextAlignment.LEFT);
             pl2.node.setPosition(-122, -14, 0);
-            const pb1 = makeButton(pCard, 92, 34, `${pdef.potionCost}金×1`, 'leaf', 12, () => GameState.buyPotion(pid, 1));
+            const pb1 = this.makeTownBtn(pCard, 92, 34, `${pdef.potionCost}金×1`, 'gold', 12, () => GameState.buyPotion(pid, 1));
             pb1.node.setPosition(168, 0, 0);
-            const pb3 = makeButton(pCard, 72, 34, '×3', 'water', 13, () => GameState.buyPotion(pid, 3));
+            const pb3 = this.makeTownBtn(pCard, 72, 34, '×3', 'water', 13, () => GameState.buyPotion(pid, 3));
             pb3.node.setPosition(258, 0, 0);
         }
 
         this.addSectionHeader('仓库直售', '每日行情浮动');
         const sellAllRow = makeNode('SellAllRow', cw, 48, this.scrollContent);
-        makeButton(sellAllRow, cw, 44, '💰 一键全部出售', 'prime', 16, () => GameState.sellEverything());
+        this.makeTownBtn(sellAllRow, cw, 44, '💰 一键全部出售', 'gold', 16, () => GameState.sellEverything());
 
         let hasInv = false;
         for (const id of GameData.INV_ORDER) {
@@ -291,18 +397,18 @@ export class PanelController {
 
             this.makeIconSlot(card, -264, 0, 52, GameData.itemIconRes(id));
 
-            const l1 = makeLabel(card, `${it.n} ×${qty}`, 15, UITheme.COL_INK, 290, 24, HorizontalTextAlignment.LEFT);
+            const l1 = makeLabel(card, `${it.n} ×${qty}`, 15, UITheme.COL_WOOD_DARK, 290, 24, HorizontalTextAlignment.LEFT);
             l1.node.setPosition(-80, 14, 0);
-            const l2 = makeLabel(card, `单价 ${price}金`, 13, UITheme.COL_INKS, 290, 22, HorizontalTextAlignment.LEFT);
+            const l2 = makeLabel(card, `单价 ${price}金`, 13, '#6E4C2D', 290, 22, HorizontalTextAlignment.LEFT);
             l2.node.setPosition(-80, -14, 0);
 
-            const s1 = makeButton(card, 84, 34, '卖1个', 'ghost', 13, () => GameState.sellItem(id, false));
+            const s1 = this.makeTownBtn(card, 84, 34, '卖1个', 'wood', 13, () => GameState.sellItem(id, false));
             s1.node.setPosition(162, 0, 0);
-            const sAll = makeButton(card, 84, 34, '全卖', 'prime', 13, () => GameState.sellItem(id, true));
+            const sAll = this.makeTownBtn(card, 84, 34, '全卖', 'gold', 13, () => GameState.sellItem(id, true));
             sAll.node.setPosition(254, 0, 0);
         }
         if (!hasInv) {
-            makeLabel(this.scrollContent, '仓库空空，快去收获灵草或领取灵兽产物吧～', 14, UITheme.COL_INKS, cw, 36, HorizontalTextAlignment.CENTER);
+            makeLabel(this.scrollContent, '仓库空空，快去收获灵草或领取灵兽产物吧～', 14, '#8B6642', cw, 36, HorizontalTextAlignment.CENTER);
         }
     }
 
@@ -320,12 +426,12 @@ export class PanelController {
             tLbl.node.setPosition(-86, f.own ? 44 : 22, 0);
 
             const inpStr = Object.keys(fdef.inp).map((k) => `${GameState.ITEMS[k].n}×${fdef.inp[k]}(有${GameState.S.inv[k] || 0})`).join(' + ');
-            const dLbl = makeLabel(card, `原料：${inpStr}`, 13, UITheme.COL_INKS, 588, 24, HorizontalTextAlignment.LEFT);
+            const dLbl = makeLabel(card, `原料：${inpStr}`, 13, '#6E4C2D', 588, 24, HorizontalTextAlignment.LEFT);
             dLbl.node.setPosition(0, f.own ? 16 : -6, 0);
 
             if (!f.own) {
                 if (unlk) {
-                    const bBtn = makeButton(card, 160, 36, `建造 (${fdef.cost}金)`, 'prime', 14, () => GameState.buyFac(fdef.id));
+                    const bBtn = this.makeTownBtn(card, 160, 36, `建造 (${fdef.cost}金)`, 'gold', 14, () => GameState.buyFac(fdef.id));
                     bBtn.node.setPosition(214, -18, 0);
                 } else {
                     const lLbl = makeLabel(card, `Lv.${fdef.unlock} 解锁`, 14, UITheme.COL_BAD, 140, 24, HorizontalTextAlignment.RIGHT);
@@ -334,9 +440,9 @@ export class PanelController {
                 continue;
             }
 
-            const bar = makeProgressBar(card, 450, 14, UITheme.COL_PERSIM);
+            const bar = makeProgressBar(card, 450, 14, UITheme.COL_PERSIM, '#DFCFB4');
             bar.root.setPosition(-68, -10, 0);
-            const progLbl = makeLabel(card, '', 13, UITheme.COL_INK, 120, 22, HorizontalTextAlignment.RIGHT);
+            const progLbl = makeLabel(card, '', 13, UITheme.COL_WOOD_DARK, 120, 22, HorizontalTextAlignment.RIGHT);
             progLbl.node.setPosition(230, -10, 0);
 
             const updateFacLive = () => {
@@ -352,17 +458,15 @@ export class PanelController {
             updateFacLive();
             this.liveUpdaters.push(updateFacLive);
 
-            const startBtn = makeButton(card, 150, 34, f.busy ? '炼制中...' : '开始加工', 'leaf', 13, () => GameState.startFac(fdef.id));
+            const startBtn = this.makeTownBtn(card, 150, 34, f.busy ? '炼制中...' : '开始加工', 'gold', 13, () => GameState.startFac(fdef.id), f.busy);
             startBtn.node.setPosition(-218, -42, 0);
-            if (f.busy) startBtn.setStyle('leaf', true);
 
             if (f.lv < 3) {
                 const upCost = fdef.up[f.lv - 1];
-                const upBtn = makeButton(card, 166, 34, `升级 (${upCost}金)`, 'water', 13, () => GameState.upFac(fdef.id));
+                const upBtn = this.makeTownBtn(card, 166, 34, `升级 (${upCost}金)`, 'water', 13, () => GameState.upFac(fdef.id), f.busy);
                 upBtn.node.setPosition(-38, -42, 0);
-                if (f.busy) upBtn.setStyle('water', true);
             } else {
-                const autoBtn = makeButton(card, 166, 34, f.auto ? '自动循环:开' : '自动循环:关', f.auto ? 'prime' : 'ghost', 13, () => GameState.toggleFacAuto(fdef.id));
+                const autoBtn = this.makeTownBtn(card, 166, 34, f.auto ? '自动循环:开' : '自动循环:关', f.auto ? 'gold' : 'wood', 13, () => GameState.toggleFacAuto(fdef.id));
                 autoBtn.node.setPosition(-38, -42, 0);
             }
         }
@@ -375,7 +479,7 @@ export class PanelController {
         if (GameState.S.penSlots < 5) {
             const pCost = GameData.PEN_COSTS[GameState.S.penSlots - 2];
             const row = makeNode('PenRow', cw, 46, this.scrollContent);
-            makeButton(row, cw, 42, `扩建兽栏至 ${GameState.S.penSlots + 1} 格 (${pCost}金)`, 'water', 14, () => GameState.buyPen());
+            this.makeTownBtn(row, cw, 42, `扩建兽栏至 ${GameState.S.penSlots + 1} 格 (${pCost}金)`, 'water', 14, () => GameState.buyPen());
         }
 
         for (const bdef of GameData.BEASTS) {
@@ -389,13 +493,13 @@ export class PanelController {
             const tLbl = makeLabel(card, title, 16, UITheme.COL_WOOD_DARK, 440, 24, HorizontalTextAlignment.LEFT);
             tLbl.node.setPosition(14, 30, 0);
 
-            const descLbl = makeLabel(card, `${bdef.pdesc}（每${Math.round(bdef.period)}秒产出）`, 13, UITheme.COL_INKS, 460, 22, HorizontalTextAlignment.LEFT);
+            const descLbl = makeLabel(card, `${bdef.pdesc}（每${Math.round(bdef.period)}秒产出）`, 13, '#6E4C2D', 460, 22, HorizontalTextAlignment.LEFT);
             descLbl.node.setPosition(24, 4, 0);
 
             if (st.own) {
-                const bar = makeProgressBar(card, 300, 12, UITheme.COL_LEAF);
+                const bar = makeProgressBar(card, 300, 12, UITheme.COL_LEAF, '#DFCFB4');
                 bar.root.setPosition(-54, -26, 0);
-                const tLbl2 = makeLabel(card, '', 13, UITheme.COL_INK, 92, 22, HorizontalTextAlignment.RIGHT);
+                const tLbl2 = makeLabel(card, '', 13, UITheme.COL_WOOD_DARK, 92, 22, HorizontalTextAlignment.RIGHT);
                 tLbl2.node.setPosition(150, -26, 0);
                 const upd = () => {
                     const cur = GameState.S.beasts[bdef.id];
@@ -404,10 +508,10 @@ export class PanelController {
                 };
                 upd();
                 this.liveUpdaters.push(upd);
-                const petBtn = makeButton(card, 92, 32, '摸摸头', 'ghost', 13, () => GameState.petBeast(bdef.id));
+                const petBtn = this.makeTownBtn(card, 92, 32, '摸摸头', 'wood', 13, () => GameState.petBeast(bdef.id));
                 petBtn.node.setPosition(252, -26, 0);
             } else if (unlk) {
-                const adBtn = makeButton(card, 160, 34, `领养 (${bdef.cost}金)`, 'prime', 14, () => GameState.adoptBeast(bdef.id));
+                const adBtn = this.makeTownBtn(card, 160, 34, `领养 (${bdef.cost}金)`, 'gold', 14, () => GameState.adoptBeast(bdef.id));
                 adBtn.node.setPosition(214, -24, 0);
             } else {
                 const lLbl = makeLabel(card, `Lv.${bdef.unlock} 解锁`, 14, UITheme.COL_BAD, 140, 24, HorizontalTextAlignment.RIGHT);
@@ -425,34 +529,49 @@ export class PanelController {
             const card = this.makeCard(cw, 86, false);
             const l1 = makeLabel(card, `${tdef.n} Lv.${lv}`, 16, UITheme.COL_WOOD_DARK, 360, 24, HorizontalTextAlignment.LEFT);
             l1.node.setPosition(-112, 15, 0);
-            const l2 = makeLabel(card, GameData.toolDesc(k, lv), 13, UITheme.COL_INKS, 380, 22, HorizontalTextAlignment.LEFT);
+            const l2 = makeLabel(card, GameData.toolDesc(k, lv), 13, '#6E4C2D', 380, 22, HorizontalTextAlignment.LEFT);
             l2.node.setPosition(-102, -15, 0);
             if (lv < 3) {
                 const cost = tdef.cost[lv - 1];
                 const gate = tdef.gate[lv - 1];
                 const can = GameState.S.level >= gate;
-                const btn = makeButton(card, 156, 36, can ? `升级 (${cost}金)` : `Lv.${gate}解锁`, 'water', 13, () => GameState.upTool(k));
+                const btn = this.makeTownBtn(card, 156, 36, can ? `升级 (${cost}金)` : `Lv.${gate}解锁`, can ? 'water' : 'muted', 13, () => GameState.upTool(k), !can);
                 btn.node.setPosition(214, 0, 0);
-                if (!can) btn.setStyle('water', true, true);
             } else {
                 const maxLbl = makeLabel(card, '已满级', 14, UITheme.COL_LEAF_DARK, 100, 24, HorizontalTextAlignment.RIGHT);
                 maxLbl.node.setPosition(240, 0, 0);
             }
         }
 
-        this.addSectionHeader('灵田大格扩建', '共 6 大格 × 12 块');
+        this.addSectionHeader('灵田大格扩建', '共 6 大格 × 12 块（两步勘探开垦）');
         for (let bi = 1; bi < GameData.BLOCK_COUNT; bi++) {
             const blk = GameState.S.blocks[bi];
             const cost = GameData.BLOCK_COSTS[bi];
             const card = this.makeCard(cw, 68, !blk.unlocked);
-            const l1 = makeLabel(card, `第 ${bi + 1} 大格 (12块灵田)`, 15, UITheme.COL_INK, 340, 24, HorizontalTextAlignment.LEFT);
+            const l1 = makeLabel(card, `第 ${bi + 1} 大格 (12块灵田)`, 15, UITheme.COL_WOOD_DARK, 340, 24, HorizontalTextAlignment.LEFT);
             l1.node.setPosition(-122, 0, 0);
             if (blk.unlocked) {
-                const btn = makeButton(card, 130, 34, GameState.S.active_block === bi ? '当前所在' : '切换过去', 'ghost', 13, () => GameState.setActiveBlock(bi));
+                const btn = this.makeTownBtn(
+                    card,
+                    130,
+                    34,
+                    GameState.S.active_block === bi ? '当前所在' : '切换过去',
+                    GameState.S.active_block === bi ? 'muted' : 'wood',
+                    13,
+                    () => {
+                        AudioManager.playClick();
+                        GameState.setActiveBlock(bi);
+                        this.close();
+                    }
+                );
                 btn.node.setPosition(226, 0, 0);
             } else {
-                const btn = makeButton(card, 156, 34, `扩建 (${GameData.fmtNum(cost)}金)`, 'prime', 13, () => GameState.unlockBlock(bi));
-                btn.node.setPosition(214, 0, 0);
+                const btn = this.makeTownBtn(card, 162, 34, `勘探开垦 (${GameData.fmtNum(cost)}金)`, 'gold', 12, () => {
+                    AudioManager.playClick();
+                    this.close();
+                    GameState.emit('reclaim_preview_requested', 'block', bi);
+                });
+                btn.node.setPosition(212, 0, 0);
             }
         }
 
@@ -465,11 +584,10 @@ export class PanelController {
         for (const a of autos) {
             const on = !!GameState.S.auto[a.key];
             const card = this.makeCard(cw, 66, !a.unlocked);
-            const l = makeLabel(card, a.name, 15, UITheme.COL_INK, 340, 24, HorizontalTextAlignment.LEFT);
+            const l = makeLabel(card, a.name, 15, UITheme.COL_WOOD_DARK, 340, 24, HorizontalTextAlignment.LEFT);
             l.node.setPosition(-122, 0, 0);
-            const btn = makeButton(card, 126, 34, !a.unlocked ? '未解锁' : (on ? '已开启' : '已关闭'), on && a.unlocked ? 'leaf' : 'ghost', 13, () => GameState.toggleAuto(a.key));
+            const btn = this.makeTownBtn(card, 126, 34, !a.unlocked ? '未解锁' : (on ? '已开启' : '已关闭'), !a.unlocked ? 'muted' : (on ? 'gold' : 'wood'), 13, () => GameState.toggleAuto(a.key), !a.unlocked);
             btn.node.setPosition(226, 0, 0);
-            if (!a.unlocked) btn.setStyle('ghost', true, true);
         }
     }
 
@@ -486,15 +604,14 @@ export class PanelController {
             tLbl.node.setPosition(0, 44, 0);
             const dLbl = makeLabel(card, `${q.d} (${GameData.fmtNum(Math.min(cur, q.need))}/${GameData.fmtNum(q.need)})`, 14, UITheme.COL_INK, 580, 24, HorizontalTextAlignment.LEFT);
             dLbl.node.setPosition(0, 14, 0);
-            const bar = makeProgressBar(card, 580, 14, done ? UITheme.COL_LEAF : UITheme.COL_PERSIM);
+            const bar = makeProgressBar(card, 580, 14, done ? UITheme.COL_LEAF : UITheme.COL_PERSIM, '#DFCFB4');
             bar.root.setPosition(0, -14, 0);
             bar.setProgress(Math.min(1, cur / Math.max(1, q.need)));
             const rew = `奖励：${q.g}金` + (q.x > 0 ? ` + ${q.x}经验` : '');
-            const rLbl = makeLabel(card, rew, 14, UITheme.COL_INKS, 350, 24, HorizontalTextAlignment.LEFT);
+            const rLbl = makeLabel(card, rew, 14, '#6E4C2D', 350, 24, HorizontalTextAlignment.LEFT);
             rLbl.node.setPosition(-114, -44, 0);
-            const cBtn = makeButton(card, 148, 36, done ? '领取奖励' : '未完成', done ? 'leaf' : 'ghost', 14, () => GameState.claimQuest());
+            const cBtn = this.makeTownBtn(card, 148, 36, done ? '领取奖励' : '未完成', done ? 'gold' : 'muted', 14, () => GameState.claimQuest(), !done);
             cBtn.node.setPosition(214, -44, 0);
-            if (!done) cBtn.setStyle('ghost', true);
         } else {
             const card = this.makeCard(cw, 86, false);
             makeLabel(card, '🎉 已达成全部目标！你已是名副其实的「山海谷主」', 15, UITheme.COL_LEAF_DARK, 580, 48, HorizontalTextAlignment.CENTER, true);
