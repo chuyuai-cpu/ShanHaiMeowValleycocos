@@ -23,6 +23,7 @@ import {
     view,
 } from 'cc';
 import { AdaptManager } from './core/AdaptManager';
+import { WeChatAdapter } from './core/WeChatAdapter';
 import { AudioManager } from './core/AudioManager';
 import { GameState } from './core/GameState';
 import { GameData } from './data/GameData';
@@ -116,6 +117,7 @@ export class Main extends Component {
         this.node.layer = Layers.Enum.UI_2D;
         preloadUIArt();
         AdaptManager.refresh();
+        WeChatAdapter.init();
         this.buildUI();
         this.connectSignals();
         GameState.init();
@@ -876,16 +878,78 @@ export class Main extends Component {
         tween(op).delay(0.35).to(0.5, { opacity: 0 }).call(() => { if (fn.isValid) fn.destroy(); }).start();
     }
 
-    private openModal(w: number, h: number, dismissible = true): Node {
+    /**
+     * Unified v2 wood-frame + torn-parchment modal matching the drawer art direction (drawer_wood_frame_v2 + drawer_parchment_bg_v2).
+     */
+    private openModal(w: number, h: number, dismissible = true, title = ''): Node {
         this.modalDismissible = dismissible;
         Tween.stopAllByTarget(this.modalCard);
         destroyChildren(this.modalCard);
+        const oldSp = this.modalCard.getComponent(Sprite);
+        if (oldSp) oldSp.spriteFrame = null;
         this.modalCard.getComponent(UITransform)!.setContentSize(w, h);
-        applyPanelSprite(this.modalCard, UIArt.PANEL_WOOD, true);
+
+        // 1. Inner torn-edge parchment sheet with botanical corners
+        const parch = makeNode('ModalParchment', w - 50, h - 86, this.modalCard);
+        parch.setPosition(0, -18, 0);
+        const parchSp = applyPanelSprite(parch, UIArt.DRAWER_PARCHMENT_BG_V2, false);
+        parchSp.trim = false;
+
+        // 2. Outer hand-drawn wooden frame with vines, sleeping-cat plaque & circular X close button
+        const wood = makeNode('ModalWoodFrame', w, h, this.modalCard);
+        const woodSp = applyPanelSprite(wood, UIArt.DRAWER_WOOD_FRAME_V2, false);
+        woodSp.trim = false;
+
+        // 3. Plaque title aligned inside the top-left sleeping-cat wooden plaque
+        if (title) {
+            const titleLbl = makeLabel(
+                this.modalCard,
+                title,
+                21,
+                '#FFF6DC',
+                Math.round(w * 0.34),
+                34,
+                HorizontalTextAlignment.CENTER,
+                false,
+                '#47220B',
+                2.0
+            );
+            titleLbl.overflow = Label.Overflow.SHRINK;
+            titleLbl.node.setPosition(-w * 0.21, h / 2 - Math.round(h * 0.055), 0);
+        }
+
+        // 4. Interactive close hitbox aligned over the frame's top-right hand-drawn circular X button
+        if (dismissible) {
+            const closeHit = makeNode('ModalCloseBtn', 64, 64, this.modalCard);
+            closeHit.setPosition(w / 2 - Math.round(w * 0.075), h / 2 - Math.round(h * 0.055), 0);
+            const cBtn = closeHit.addComponent(Button);
+            cBtn.transition = Button.Transition.SCALE;
+            cBtn.zoomScale = 0.9;
+            closeHit.on(Button.EventType.CLICK, () => {
+                AudioManager.playClick();
+                this.closeModal();
+            });
+        }
+
         this.modalLayer.active = true;
         this.modalCard.setScale(new Vec3(0.92, 0.92, 1));
         tween(this.modalCard).to(0.14, { scale: new Vec3(1, 1, 1) }, { easing: 'backOut' }).start();
         return this.modalCard;
+    }
+
+    /** Olive-leaf vine section divider matching the v2 drawer headers. */
+    private addModalVineDivider(parent: Node, title: string, y: number): void {
+        const row = makeNode('ModalDivider', 460, 32, parent);
+        row.setPosition(0, y, 0);
+        const tLbl = makeLabel(row, title, 18, '#4E2C12', 180, 28, HorizontalTextAlignment.CENTER);
+        tLbl.overflow = Label.Overflow.NONE;
+        const halfGap = Math.max(46, Math.round(title.length * 10 + 18));
+        const leftV = makeNode('VineL', 112, 22, row);
+        leftV.setPosition(-halfGap - 56, 0, 0);
+        applyPanelSprite(leftV, UIArt.DIVIDER_VINE_LEFT, false).trim = false;
+        const rightV = makeNode('VineR', 112, 22, row);
+        rightV.setPosition(halfGap + 56, 0, 0);
+        applyPanelSprite(rightV, UIArt.DIVIDER_VINE_RIGHT, false).trim = false;
     }
 
     private closeModal(): void {
@@ -894,15 +958,12 @@ export class Main extends Component {
     }
 
     private showWelcomeModal(): void {
-        const card = this.openModal(620, 440, false);
-        const plaque = makeNode('Plaque', 320, 50, card);
-        plaque.setPosition(0, 206, 0);
-        applyPanelSprite(plaque, UIArt.WOOD_PLAQUE, true);
-        makeLabel(plaque, '欢迎来到 · 山海灵田', 20, '#FFFDF7', 300, 32, HorizontalTextAlignment.CENTER, false, '#6E3C0C', 1.8);
+        const card = this.openModal(636, 486, false, '山海 · 灵田');
+        this.addModalVineDivider(card, '欢迎来到山海灵田', 132);
 
         const body = '在这座温暖治愈的山海小谷里：\n• 开垦灵田、种植山海灵草，随晴阴雨天照料田地\n• 建造工坊炼丹酿造，收益翻倍\n• 领养腓腓、当康、耳鼠、毕方、九尾狐等山海异兽\n• Lv.6 解锁灵谷镇，结识陈芊芊与青禾，Lv.7 解锁城南 36 块水田！';
-        makeLabel(card, body, 16, UITheme.COL_INK, 520, 200, HorizontalTextAlignment.LEFT, true).node.setPosition(0, 24, 0);
-        makeButton(card, 244, 50, '踏入山海灵田', 'prime', 17, () => {
+        makeLabel(card, body, 16, UITheme.COL_INK, 500, 190, HorizontalTextAlignment.LEFT, true).node.setPosition(0, 6, 0);
+        makeButton(card, 260, 50, '踏入山海灵田', 'prime', 17, () => {
             AudioManager.playClick();
             GameState.S.seenWelcome = true;
             GameState.saveSoon();
@@ -912,31 +973,29 @@ export class Main extends Component {
     }
 
     private showMenuModal(): void {
-        const card = this.openModal(520, 420, true);
-        const plaque = makeNode('Plaque', 220, 48, card);
-        plaque.setPosition(0, 196, 0);
-        applyPanelSprite(plaque, UIArt.WOOD_PLAQUE, true);
-        makeLabel(plaque, '山海菜单', 20, '#FFFDF7', 200, 30, HorizontalTextAlignment.CENTER, false, '#6E3C0C', 1.8);
+        const card = this.openModal(596, 496, true, '山海 · 菜单');
+        this.addModalVineDivider(card, '谷主事务', 134);
 
-        makeButton(card, 340, 46, '🎁 兑换码（测试补币）', 'prime', 15, () => this.showRedeemModal()).node.setPosition(0, 96, 0);
-        makeButton(card, 340, 46, '📖 玩法指南与快捷键', 'ghost', 15, () => this.showGuideModal()).node.setPosition(0, 34, 0);
-        makeButton(card, 340, 46, '💾 立即保存进度', 'leaf', 15, () => {
+        const menuBtnW = 368;
+        const menuBtnH = 52;
+        makeButton(card, menuBtnW, menuBtnH, '兑换码（测试补币）', 'prime', 16, () => this.showRedeemModal()).node.setPosition(0, 64, 0);
+        makeButton(card, menuBtnW, menuBtnH, '玩法指南与快捷键', 'water', 16, () => this.showGuideModal()).node.setPosition(0, -6, 0);
+        makeButton(card, menuBtnW, menuBtnH, '立即保存进度', 'leaf', 16, () => {
             GameState.saveGame();
             GameState.emit('toast_requested', '进度已保存', 'ok');
             this.closeModal();
-        }).node.setPosition(0, -28, 0);
-        makeButton(card, 340, 46, '🔄 重置山谷存档', 'danger', 15, () => this.showConfirmRestartModal()).node.setPosition(0, -90, 0);
-        makeButton(card, 180, 40, '关闭', 'ghost', 14, () => this.closeModal()).node.setPosition(0, -156, 0);
+        }).node.setPosition(0, -76, 0);
+        makeButton(card, menuBtnW, menuBtnH, '重置山谷存档', 'danger', 16, () => this.showConfirmRestartModal()).node.setPosition(0, -146, 0);
     }
 
     private showRedeemModal(): void {
-        const card = this.openModal(560, 350, true);
-        makeLabel(card, '输入兑换码', 22, UITheme.COL_WOOD_DARK, 500, 32, HorizontalTextAlignment.CENTER).node.setPosition(0, 124, 0);
-        makeLabel(card, '可用测试码：TESTGOLD (+1万) / MIAO666 (+1千) / VIP2026 (+2万)', 13, UITheme.COL_INKS, 500, 26, HorizontalTextAlignment.CENTER).node.setPosition(0, 82, 0);
+        const card = this.openModal(596, 420, true, '山海 · 兑换');
+        this.addModalVineDivider(card, '输入兑换码', 102);
+        makeLabel(card, '可用测试码：TESTGOLD (+1万) / MIAO666 (+1千) / VIP2026 (+2万)', 13, UITheme.COL_INKS, 480, 26, HorizontalTextAlignment.CENTER).node.setPosition(0, 60, 0);
 
-        const ebBg = makeNode('EditBg', 400, 44, card);
-        ebBg.setPosition(0, 24, 0);
-        applyPanelSprite(ebBg, UIArt.CARD_PARCHMENT, true);
+        const ebBg = makeNode('EditBg', 410, 48, card);
+        ebBg.setPosition(0, 4, 0);
+        applyPanelSprite(ebBg, UIArt.DRAWER_CARD_SLOT_V2, true).trim = false;
         const textLbl = makeLabel(ebBg, '', 16, UITheme.COL_INK, 376, 36, HorizontalTextAlignment.LEFT);
         const phLbl = makeLabel(ebBg, '请输入兑换码（如 TESTGOLD）', 15, UITheme.COL_INKS, 376, 36, HorizontalTextAlignment.LEFT);
         const eb = ebBg.addComponent(EditBox);
@@ -945,31 +1004,31 @@ export class Main extends Component {
         eb.placeholder = '请输入兑换码（如 TESTGOLD）';
         eb.maxLength = 24;
 
-        const msgLbl = makeLabel(card, '', 14, UITheme.COL_PERSIM_DARK, 480, 28, HorizontalTextAlignment.CENTER);
-        msgLbl.node.setPosition(0, -28, 0);
+        const msgLbl = makeLabel(card, '', 14, UITheme.COL_PERSIM_DARK, 460, 28, HorizontalTextAlignment.CENTER);
+        msgLbl.node.setPosition(0, -44, 0);
 
-        makeButton(card, 160, 44, '兑换', 'prime', 15, () => {
+        makeButton(card, 168, 46, '立即兑换', 'prime', 15, () => {
             const res = GameState.redeemCode(eb.string);
             msgLbl.string = res.msg;
-        }).node.setPosition(-96, -96, 0);
-        makeButton(card, 140, 44, '返回', 'ghost', 15, () => this.closeModal()).node.setPosition(96, -96, 0);
+        }).node.setPosition(-96, -110, 0);
+        makeButton(card, 148, 46, '返回菜单', 'ghost', 15, () => this.showMenuModal()).node.setPosition(96, -110, 0);
     }
 
     private showConfirmRestartModal(): void {
-        const card = this.openModal(520, 270, true);
-        makeLabel(card, '确定要重置山谷吗？', 20, UITheme.COL_BAD, 460, 32, HorizontalTextAlignment.CENTER).node.setPosition(0, 78, 0);
-        makeLabel(card, '所有灵田、金币、工坊与剧情进度将清空重新开始。', 14, UITheme.COL_INK, 430, 52, HorizontalTextAlignment.CENTER, true).node.setPosition(0, 18, 0);
-        makeButton(card, 150, 44, '确认重置', 'danger', 15, () => {
+        const card = this.openModal(566, 356, true, '山海 · 警示');
+        this.addModalVineDivider(card, '重置山谷存档', 72);
+        makeLabel(card, '所有灵田、金币、工坊与剧情进度将清空重新开始，确定要重置吗？', 15, UITheme.COL_INK, 430, 56, HorizontalTextAlignment.CENTER, true).node.setPosition(0, 4, 0);
+        makeButton(card, 160, 46, '确认重置', 'danger', 15, () => {
             GameState.resetGame();
             this.closeModal();
             this.refreshAll();
-        }).node.setPosition(-96, -68, 0);
-        makeButton(card, 150, 44, '取消', 'ghost', 15, () => this.closeModal()).node.setPosition(96, -68, 0);
+        }).node.setPosition(-96, -86, 0);
+        makeButton(card, 160, 46, '取消', 'ghost', 15, () => this.showMenuModal()).node.setPosition(96, -86, 0);
     }
 
     private showGuideModal(): void {
-        const card = this.openModal(620, 450, true);
-        makeLabel(card, '玩法指南 & 快捷键', 20, UITheme.COL_WOOD_DARK, 540, 32, HorizontalTextAlignment.CENTER).node.setPosition(0, 174, 0);
+        const card = this.openModal(636, 516, true, '山海 · 指南');
+        this.addModalVineDivider(card, '玩法指南与快捷键', 146);
         const guide =
             '【操作指南】\n' +
             '• 底部 5 个页签可展开「集市 / 工坊 / 灵兽 / 建设 / 目标」抽屉\n' +
@@ -978,30 +1037,30 @@ export class Main extends Component {
             '• Lv.7 解锁城南荒田（36块水田，水系灵草联动灵谷镇隐藏店铺）\n\n' +
             '【桌面快捷键】\n' +
             '◀ / ▶ 切换地图 · 1~6 选种 · W 浇水 · F 施肥 · H 收获 · M 静音 · Esc 收起';
-        makeLabel(card, guide, 14, UITheme.COL_INK, 530, 260, HorizontalTextAlignment.LEFT, true).node.setPosition(0, 12, 0);
-        makeButton(card, 180, 44, '我知道了', 'prime', 15, () => this.closeModal()).node.setPosition(0, -164, 0);
+        makeLabel(card, guide, 14, UITheme.COL_INK, 510, 250, HorizontalTextAlignment.LEFT, true).node.setPosition(0, -4, 0);
+        makeButton(card, 190, 46, '我知道了', 'prime', 15, () => this.closeModal()).node.setPosition(0, -172, 0);
     }
 
     private showGiftPickerModal(heroineId: string): void {
         const hdef = StoryData.getHeroine(heroineId);
         if (!hdef) return;
-        const card = this.openModal(600, 490, true);
-        makeLabel(card, `赠礼给 · ${hdef.name}`, 20, UITheme.COL_WOOD_DARK, 520, 32, HorizontalTextAlignment.CENTER).node.setPosition(0, 198, 0);
+        const card = this.openModal(616, 516, true, '山海 · 赠礼');
+        this.addModalVineDivider(card, `赠礼给 ${hdef.name}`, 148);
 
-        const sv = makeScrollView(card, 536, 310, 8, 8);
-        sv.root.setPosition(0, 8, 0);
+        const sv = makeScrollView(card, 510, 276, 8, 8);
+        sv.root.setPosition(0, -10, 0);
         let any = false;
         for (const id of GameData.INV_ORDER) {
             const qty = GameState.S.inv[id] || 0;
             if (qty <= 0) continue;
             any = true;
-            const row = makeNode('GiftRow', 512, 48, sv.content);
-            applyPanelSprite(row, UIArt.CARD_PARCHMENT, true);
-            makeLabel(row, `${GameState.ITEMS[id].n} ×${qty}`, 14, UITheme.COL_INK, 330, 28, HorizontalTextAlignment.LEFT).node.setPosition(-72, 0, 0);
-            makeButton(row, 104, 34, '赠送', 'prime', 13, () => {
+            const row = makeNode('GiftRow', 492, 52, sv.content);
+            applyPanelSprite(row, UIArt.DRAWER_CARD_SLOT_V2, true).trim = false;
+            makeLabel(row, `${GameState.ITEMS[id].n} ×${qty}`, 15, UITheme.COL_INK, 310, 28, HorizontalTextAlignment.LEFT).node.setPosition(-72, 0, 0);
+            makeButton(row, 108, 36, '赠送', 'leaf', 14, () => {
                 this.closeModal();
                 GameState.giftItemToHeroine(heroineId, id);
-            }).node.setPosition(186, 0, 0);
+            }).node.setPosition(176, 0, 0);
         }
         if (!any) {
             makeLabel(sv.content, '仓库里还没有可赠送的灵草或丹炉成品哦～', 14, UITheme.COL_INKS, 480, 48, HorizontalTextAlignment.CENTER);
@@ -1079,11 +1138,8 @@ export class Main extends Component {
         const gold = GameState.S.gold;
         const canAfford = gold >= cost;
 
-        const card = this.openModal(610, 510, true);
-        const plaque = makeNode('Plaque', 320, 52, card);
-        plaque.setPosition(0, 240, 0);
-        applyPanelSprite(plaque, UIArt.WOOD_PLAQUE, true);
-        makeLabel(plaque, `第 ${bi + 1} 大格 · 荒地勘探`, 20, '#FFFDF7', 296, 32, HorizontalTextAlignment.CENTER, false, '#6E3C0C', 1.8);
+        const card = this.openModal(628, 540, true, `第 ${bi + 1} 大格`);
+        this.addModalVineDivider(card, '荒地勘探', 158);
 
         makeLabel(
             card,
@@ -1174,10 +1230,10 @@ export class Main extends Component {
     }
 
     private showWinModal(): void {
-        const card = this.openModal(600, 370, true);
-        makeLabel(card, '🎉 恭喜达成「山海谷主」！', 22, UITheme.COL_WOOD_DARK, 520, 36, HorizontalTextAlignment.CENTER).node.setPosition(0, 124, 0);
+        const card = this.openModal(616, 410, true, '山海 · 谷主');
+        this.addModalVineDivider(card, '恭喜达成山海谷主', 102);
         const msg = `累计经营收入：${GameData.fmtNum(GameState.S.stats.earned)} 金币\n灵谷镇 G土匠已为你解锁「灵蕴红土」最高阶地脉升级，继续经营山海灵田吧！`;
-        makeLabel(card, msg, 15, UITheme.COL_INK, 500, 120, HorizontalTextAlignment.CENTER, true).node.setPosition(0, 14, 0);
-        makeButton(card, 200, 46, '继续经营山谷', 'prime', 16, () => this.closeModal()).node.setPosition(0, -118, 0);
+        makeLabel(card, msg, 15, UITheme.COL_INK, 480, 110, HorizontalTextAlignment.CENTER, true).node.setPosition(0, -2, 0);
+        makeButton(card, 210, 48, '继续经营山谷', 'prime', 16, () => this.closeModal()).node.setPosition(0, -118, 0);
     }
 }

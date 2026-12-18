@@ -142,6 +142,8 @@ export const UIArt = {
     DIVIDER_VINE_RIGHT: 'textures/ui_linggu/divider_vine_right',
     BTN_PILL_GREEN_V2: 'textures/ui_linggu/btn_pill_green_v2',
     BTN_PILL_BLUE_V2: 'textures/ui_linggu/btn_pill_blue_v2',
+    BTN_PILL_RED_V2: 'textures/ui_linggu/btn_pill_red_v2',
+    BTN_PILL_WOOD_V2: 'textures/ui_linggu/btn_pill_wood_v2',
     BTN_BAR_GOLD_V2: 'textures/ui_linggu/btn_bar_gold_v2',
     STORY_BG_V2: 'textures/ui_story/story_bg_v2',
     STORY_CARD_FRAME_V2: 'textures/ui_story/story_card_frame_v2',
@@ -407,11 +409,11 @@ export function makeButton(
     sp.type = Sprite.Type.SLICED;
 
     const palette: Record<BtnStyle, { res: string; txt: string; outline: string }> = {
-        prime: { res: UIArt.BTN_GOLD, txt: '#FFFDF7', outline: '#6E3C0C' },
-        leaf: { res: UIArt.BTN_LEAF, txt: '#FFFDF7', outline: '#244C1E' },
-        water: { res: UIArt.BTN_WATER, txt: '#FFFDF7', outline: '#1B445E' },
-        ghost: { res: UIArt.BTN_WOOD, txt: UITheme.COL_INK, outline: '' },
-        danger: { res: UIArt.BTN_DANGER, txt: '#FFFDF7', outline: '#6B1F16' },
+        prime: { res: UIArt.BTN_BAR_GOLD_V2, txt: '#FFFDF7', outline: '#6E3C0C' },
+        leaf: { res: UIArt.BTN_PILL_GREEN_V2, txt: '#FFFDF7', outline: '#244C1E' },
+        water: { res: UIArt.BTN_PILL_BLUE_V2, txt: '#FFFDF7', outline: '#1B445E' },
+        ghost: { res: UIArt.BTN_PILL_WOOD_V2, txt: '#FFFDF7', outline: '#4E2C12' },
+        danger: { res: UIArt.BTN_PILL_RED_V2, txt: '#FFFDF7', outline: '#6B1F16' },
     };
 
     const label = makeLabel(node, text, fontSize, palette[style].txt, w - 12, h - 6, HorizontalTextAlignment.CENTER);
