@@ -33,6 +33,7 @@ export class PlotCard {
     private lastFert = -1;
     private lastPest = '';
     private pulsePhase = 0;
+    private cropBaseY = 24;
 
     constructor(parent: Node, index: number, mode: 'dryland' | 'chengnan', w: number, h: number) {
         this.index = index;
@@ -58,9 +59,11 @@ export class PlotCard {
         btn.zoomScale = 0.94;
         this.root.on(Button.EventType.CLICK, () => this.onPressed());
 
-        const cropSize = compact ? 50 : Math.min(106, Math.floor(Math.min(w, h) * 0.84));
+        const pScale = compact ? 1 : Math.max(0.75, Math.min(1.0, w / 194));
+        const cropSize = compact ? 50 : Math.round(Math.min(102, Math.min(w, h) * 0.86));
+        this.cropBaseY = compact ? 6 : Math.round(26 * pScale);
         const cropNode = makeNode('Crop', cropSize, cropSize, this.root);
-        cropNode.setPosition(0, compact ? 4 : 14, 0);
+        cropNode.setPosition(0, this.cropBaseY, 0);
         this.cropSprite = cropNode.addComponent(Sprite);
         this.cropSprite.sizeMode = Sprite.SizeMode.CUSTOM;
 
@@ -74,24 +77,27 @@ export class PlotCard {
             this.lockCostLbl = makeLabel(this.lockNode, '', 11, UITheme.COL_WOOD_DARK, lockW - 6, 18, HorizontalTextAlignment.CENTER);
             this.lockCostLbl.node.setPosition(0, -9, 0);
         } else {
-            // Matching 01_main_farm.jpg: charming golden padlock + crisp outlined price directly over wildflower bed!
-            this.lockNode = makeNode('LockPill', w - 24, h - 18, this.root);
-            const lockIcon = makeNode('LockIc', 38, 38, this.lockNode);
-            lockIcon.setPosition(0, 10, 0);
+            // Matching 01_main_farm.jpg: charming golden padlock + crisp outlined price directly over wildflower bed
+            const lockIcSz = Math.round(36 * pScale);
+            const lockFont = Math.max(11, Math.round(14 * pScale));
+            this.lockNode = makeNode('LockPill', w - 20, h - 16, this.root);
+            const lockIcon = makeNode('LockIc', lockIcSz, lockIcSz, this.lockNode);
+            lockIcon.setPosition(0, Math.round(10 * pScale), 0);
             loadSprite(lockIcon.addComponent(Sprite), UIArt.ICON_PADLOCK, false);
-            this.lockCostLbl = makeLabel(this.lockNode, '', 14, '#FFFDF7', w - 30, 22, HorizontalTextAlignment.CENTER, false, '#3D2410', 2.0);
-            this.lockCostLbl.node.setPosition(0, -20, 0);
+            this.lockCostLbl = makeLabel(this.lockNode, '', lockFont, '#FFFDF7', w - 24, 22, HorizontalTextAlignment.CENTER, false, '#3D2410', 2.0);
+            this.lockCostLbl.node.setPosition(0, -Math.round(19 * pScale), 0);
         }
 
         this.emptyLbl = makeLabel(this.root, compact ? '+' : '', compact ? 16 : 14, '#FFFDF7', w - 24, 24, HorizontalTextAlignment.CENTER, false, '#462A15', 1.8);
         this.emptyLbl.node.setPosition(0, compact ? 0 : 4, 0);
 
-        this.waterIcon = makeNode('WaterIc', compact ? 14 : 24, compact ? 14 : 24, this.root);
-        this.waterIcon.setPosition(compact ? (-w / 2 + 14) : (w / 2 - 40), compact ? (h / 2 - 14) : (h / 2 - 36), 0);
+        const waterSz = compact ? 14 : Math.round(23 * pScale);
+        this.waterIcon = makeNode('WaterIc', waterSz, waterSz, this.root);
+        this.waterIcon.setPosition(compact ? (-w / 2 + 14) : (w / 2 - Math.round(38 * pScale)), compact ? (h / 2 - 14) : (h / 2 - Math.round(34 * pScale)), 0);
         loadSprite(this.waterIcon.addComponent(Sprite), 'textures/svg/ui_drop');
 
         this.fertBadge = makeNode('Fert', 24, 20, this.root);
-        this.fertBadge.setPosition(-w / 2 + 34, h / 2 - 26, 0);
+        this.fertBadge.setPosition(-w / 2 + Math.round(34 * pScale), h / 2 - Math.round(26 * pScale), 0);
         drawBox(this.fertBadge, 24, 20, '#4C9A52', '#E6F5C9', 7, 1.2);
         makeLabel(this.fertBadge, '肥', 11, '#FFFDF0', 20, 16, HorizontalTextAlignment.CENTER);
 
@@ -100,21 +106,23 @@ export class PlotCard {
         drawBox(this.pestBadge, compact ? 42 : 62, 20, '#B84A39', '#FFE0B2', 7, 1.2);
         this.pestLbl = makeLabel(this.pestBadge, '虫', 11, '#FFFFFF', compact ? 40 : 58, 16, HorizontalTextAlignment.CENTER);
 
-        // Matching 01_main_farm.jpg: compact warm-wood timer pill centered on the bottom wooden rim!
-        const pillW = compact ? 44 : 84;
-        const pillH = compact ? 16 : 22;
+        // Matching 01_main_farm.jpg: compact warm-wood timer pill centered on the bottom wooden rim
+        const pillW = compact ? 44 : Math.round(80 * pScale);
+        const pillH = compact ? 16 : Math.round(21 * pScale);
         this.timePill = makeNode('TimePill', pillW, pillH, this.root);
-        this.timePill.setPosition(compact ? (w / 2 - 26) : 0, compact ? (h / 2 - 12) : (-h / 2 + 18), 0);
-        drawBox(this.timePill, pillW, pillH, '#5C381CE8', '#E5B868', 11, 1.5);
-        this.timeLbl = makeLabel(this.timePill, '', compact ? 10 : 12, '#FFFDF5', pillW - 6, 18, HorizontalTextAlignment.CENTER, false, '#3A2110', 1.2);
+        this.timePill.setPosition(compact ? (w / 2 - 26) : 0, compact ? (h / 2 - 12) : (-h / 2 + Math.round(16 * pScale)), 0);
+        drawBox(this.timePill, pillW, pillH, '#5C381CE8', '#E5B868', Math.round(pillH / 2), 1.5);
+        this.timeLbl = makeLabel(this.timePill, '', compact ? 10 : Math.max(10, Math.round(12 * pScale)), '#FFFDF5', pillW - 6, pillH, HorizontalTextAlignment.CENTER, false, '#3A2110', 1.2);
 
-        this.progBar = makeProgressBar(this.root, compact ? (w - 14) : 76, compact ? 5 : 6, compact ? '#56E8DF' : '#EFA43A', '#3D2410');
-        this.progBar.root.setPosition(0, compact ? (-h / 2 + 8) : (-h / 2 + 32), 0);
+        this.progBar = makeProgressBar(this.root, compact ? (w - 14) : Math.round(72 * pScale), compact ? 5 : 5, compact ? '#56E8DF' : '#EFA43A', '#3D2410');
+        this.progBar.root.setPosition(0, compact ? (-h / 2 + 8) : (-h / 2 + Math.round(29 * pScale)), 0);
 
-        this.readyBadge = makeNode('Ready', compact ? 48 : 88, compact ? 19 : 26, this.root);
-        this.readyBadge.setPosition(0, compact ? (-h / 2 + 12) : (-h / 2 + 18), 0);
+        const readyW = compact ? 48 : Math.round(84 * pScale);
+        const readyH = compact ? 19 : Math.round(24 * pScale);
+        this.readyBadge = makeNode('Ready', readyW, readyH, this.root);
+        this.readyBadge.setPosition(0, compact ? (-h / 2 + 12) : (-h / 2 + Math.round(16 * pScale)), 0);
         applyPanelSprite(this.readyBadge, UIArt.BTN_GOLD, true);
-        makeLabel(this.readyBadge, compact ? '收!' : '★ 收获', compact ? 10 : 13, '#FFFDF7', compact ? 44 : 78, 20, HorizontalTextAlignment.CENTER, false, '#6E3C0C', 1.6);
+        makeLabel(this.readyBadge, compact ? '收!' : '★ 收获', compact ? 10 : Math.max(11, Math.round(13 * pScale)), '#FFFDF7', readyW - 8, readyH - 2, HorizontalTextAlignment.CENTER, false, '#6E3C0C', 1.6);
 
         // Fix Bug #1: Always hide all dynamic status overlays by default on construction
         this.cropSprite.node.active = false;
@@ -254,8 +262,7 @@ export class PlotCard {
     tickAnim(dt: number): void {
         if (this.readyBadge.active) {
             this.pulsePhase += dt * 4.2;
-            const baseY = this.mode === 'chengnan' ? 4 : 14;
-            this.cropSprite.node.setPosition(0, baseY + Math.sin(this.pulsePhase) * 3.0, 0);
+            this.cropSprite.node.setPosition(0, this.cropBaseY + Math.sin(this.pulsePhase) * 2.5, 0);
         }
     }
 
@@ -268,8 +275,13 @@ export class PlotCard {
         this.waterIcon.active = p.unlocked && p.crop !== '' && !p.ready && p.watered && this.mode !== 'chengnan';
         this.readyBadge.active = p.unlocked && p.crop !== '' && p.ready;
 
+        const col = this.index % 3;
+        const lockedArt = col === 0 ? UIArt.PLOT_BED_LOCKED_L : (col === 2 ? UIArt.PLOT_BED_LOCKED_R : UIArt.PLOT_BED_LOCKED_C);
+        const wetArt = col === 0 ? UIArt.PLOT_BED_WET_L : (col === 2 ? UIArt.PLOT_BED_WET_R : UIArt.PLOT_BED_WET_C);
+        const dryArt = col === 0 ? UIArt.PLOT_BED_DRY_L : (col === 2 ? UIArt.PLOT_BED_DRY_R : UIArt.PLOT_BED_DRY_C);
+
         if (!p.unlocked) {
-            loadSprite(this.bgSprite, this.mode === 'chengnan' ? 'textures/ghibli/plot_locked' : UIArt.PLOT_BED_LOCKED, false);
+            loadSprite(this.bgSprite, this.mode === 'chengnan' ? 'textures/ghibli/plot_locked' : lockedArt, false);
             this.bgSprite.color = hexColor(this.mode === 'chengnan' ? '#D6F2F6' : '#FFFFFF');
             if (this.mode === 'chengnan') {
                 drawBox(this.borderNode, this.root.getComponent(UITransform)!.width, this.root.getComponent(UITransform)!.height, '#00000000', '#7B6648A8', 10, 1.5);
@@ -283,14 +295,14 @@ export class PlotCard {
             const uiT = this.root.getComponent(UITransform)!;
             drawBox(this.borderNode, uiT.width, uiT.height, '#00000000', p.ready ? '#F7D259' : '#6F5338C8', 10, p.ready ? 3 : 1.6);
         } else {
-            loadSprite(this.bgSprite, p.watered ? UIArt.PLOT_BED_WET : UIArt.PLOT_BED_DRY, false);
+            loadSprite(this.bgSprite, p.watered ? wetArt : dryArt, false);
             if (tier === 1) this.bgSprite.color = hexColor('#B8ACA2');
             else if (tier === 2) this.bgSprite.color = hexColor('#FFD2C2');
             else this.bgSprite.color = hexColor(p.ready ? '#FFFDF2' : '#FFFFFF');
         }
 
         if (p.crop !== '') {
-            this.cropSprite.node.setPosition(0, this.mode === 'chengnan' ? 4 : 14, 0);
+            this.cropSprite.node.setPosition(0, this.cropBaseY, 0);
             const cdef = GameData.getCrop(p.crop);
             if (this.mode === 'chengnan' && cdef) {
                 this.cropSprite.color = hexColor(cdef.col);

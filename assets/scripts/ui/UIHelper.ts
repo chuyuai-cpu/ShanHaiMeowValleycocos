@@ -14,7 +14,9 @@ import {
     ScrollView,
     Sprite,
     SpriteFrame,
+    TTFFont,
     UITransform,
+    Vec2,
     VerticalTextAlignment,
     Widget,
 } from 'cc';
@@ -61,6 +63,9 @@ export const UIArt = {
     BTN_DANGER: 'textures/ui_ghibli/btn_danger',
     BTN_ROUND_WOOD: 'textures/ui_ghibli/btn_round_wood',
     BADGE_LEVEL: 'textures/ui_ghibli/badge_level_ring',
+    BADGE_LEVEL_BG: 'textures/ui_ghibli/badge_level_bg',
+    BADGE_LEVEL_XP_RING: 'textures/ui_ghibli/badge_level_xp_ring',
+    BADGE_LEVEL_LEAVES: 'textures/ui_ghibli/badge_level_leaves',
     ICON_SLOT: 'textures/ui_ghibli/icon_slot_circle',
     ORB_WATER: 'textures/ui_ghibli/orb_water',
     ORB_FERT: 'textures/ui_ghibli/orb_fert',
@@ -75,18 +80,89 @@ export const UIArt = {
     PLOT_BED_DRY: 'textures/ui_ghibli/plot_bed_dry',
     PLOT_BED_WET: 'textures/ui_ghibli/plot_bed_wet',
     PLOT_BED_LOCKED: 'textures/ui_ghibli/plot_bed_locked',
+    PLOT_BED_DRY_L: 'textures/ui_ghibli/plot_bed_dry_L',
+    PLOT_BED_DRY_C: 'textures/ui_ghibli/plot_bed_dry_C',
+    PLOT_BED_DRY_R: 'textures/ui_ghibli/plot_bed_dry_R',
+    PLOT_BED_WET_L: 'textures/ui_ghibli/plot_bed_wet_L',
+    PLOT_BED_WET_C: 'textures/ui_ghibli/plot_bed_wet_C',
+    PLOT_BED_WET_R: 'textures/ui_ghibli/plot_bed_wet_R',
+    PLOT_BED_LOCKED_L: 'textures/ui_ghibli/plot_bed_locked_L',
+    PLOT_BED_LOCKED_C: 'textures/ui_ghibli/plot_bed_locked_C',
+    PLOT_BED_LOCKED_R: 'textures/ui_ghibli/plot_bed_locked_R',
     NAV_DOCK_FULL: 'textures/ui_ghibli/nav_dock_full',
     NAV_CARD_PARCHMENT: 'textures/ui_ghibli/nav_card_parchment',
     BRANCH_HANGER: 'textures/ui_ghibli/branch_hanger',
     ICON_PADLOCK: 'textures/ui_ghibli/icon_padlock',
     TAB_BLOCK_ACTIVE: 'textures/ui_ghibli/tab_block_active',
     TAB_BLOCK_WOOD: 'textures/ui_ghibli/tab_block_wood',
+    HUD_GOLD_DAY_PANEL: 'textures/ui_ghibli/hud_gold_day_panel',
+    BTN_ROUND_WOOD_V2: 'textures/ui_ghibli/btn_round_wood_v2',
+    BTN_ROUND_SPEAKER: 'textures/ui_ghibli/btn_round_speaker',
+    BTN_ROUND_MUSIC: 'textures/ui_ghibli/btn_round_music',
+    BTN_ROUND_MENU: 'textures/ui_ghibli/btn_round_menu',
+    BRANCH_HANGER_V2: 'textures/ui_ghibli/branch_hanger_v2',
+    MAP_SIGN_ACTIVE: 'textures/ui_ghibli/map_sign_active',
+    MAP_SIGN_IDLE: 'textures/ui_ghibli/map_sign_idle',
+    BLOCK_TAB_ACTIVE_V2: 'textures/ui_ghibli/block_tab_active_v2',
+    BLOCK_TAB_WOOD_V2: 'textures/ui_ghibli/block_tab_wood_v2',
+    BLOCK_LOCK_MINI: 'textures/ui_ghibli/block_lock_mini',
+    SEED_TRAY_V2: 'textures/ui_ghibli/seed_tray_frame_v2',
+    SEED_SLOT_RING_V2: 'textures/ui_ghibli/seed_slot_ring_v2',
+    SEED_SLOT_ACTIVE_V2: 'textures/ui_ghibli/seed_slot_active_v2',
+    TOWN_FRAME_SOIL: 'textures/ui_linggu/town_frame_soil',
+    TOWN_FRAME_PARTNER: 'textures/ui_linggu/town_frame_partner',
+    TOWN_FRAME_SHOP: 'textures/ui_linggu/town_frame_shop',
+    PORTRAIT_CHEN_V2: 'textures/ui_linggu/portrait_chen_v2',
+    PORTRAIT_QINGHE_V2: 'textures/ui_linggu/portrait_qinghe_v2',
+    SHOP_BAICAO_V2: 'textures/ui_linggu/shop_baicao_v2',
+    SOIL_CUBE_0: 'textures/ui_linggu/soil_cube_0',
+    SOIL_CUBE_1: 'textures/ui_linggu/soil_cube_1',
+    SOIL_CUBE_2: 'textures/ui_linggu/soil_cube_2',
+    SOIL_CUBE_3: 'textures/ui_linggu/soil_cube_3',
+    SOIL_CUBE_4: 'textures/ui_linggu/soil_cube_4',
+    SOIL_CUBE_5: 'textures/ui_linggu/soil_cube_5',
+    DOCK_WOOD_V2: 'textures/ui_linggu/dock_wood_v2',
+    ROPE_STRIP_V2: 'textures/ui_linggu/rope_strip_v2',
+    TAB_SIGN_IDLE_V2: 'textures/ui_linggu/tab_sign_idle_v2',
+    TAB_SIGN_ACTIVE_V2: 'textures/ui_linggu/tab_sign_active_v2',
+    TOP_HUD_LEFT_V2: 'textures/ui_linggu/top_hud_left_v2',
+    TOP_HUD_WEATHER_V2: 'textures/ui_linggu/top_hud_weather_v2',
 };
 
 export type BtnStyle = 'prime' | 'leaf' | 'water' | 'ghost' | 'danger';
 
 const spriteCache = new Map<string, SpriteFrame>();
 const latestSpriteReq = new WeakMap<Sprite, string>();
+let globalRoundedFont: TTFFont | null = null;
+let globalRoundedFontLoading = false;
+const pendingFontLabels: Label[] = [];
+
+export function loadGlobalRoundedFont(): void {
+    if (globalRoundedFont || globalRoundedFontLoading) return;
+    globalRoundedFontLoading = true;
+    resources.load('fonts/SweiRoundedCN-Bold', TTFFont, (err, font) => {
+        globalRoundedFontLoading = false;
+        if (err || !font) return;
+        globalRoundedFont = font;
+        for (const lbl of pendingFontLabels) {
+            if (lbl && lbl.isValid) {
+                lbl.useSystemFont = false;
+                lbl.font = font;
+            }
+        }
+        pendingFontLabels.length = 0;
+    });
+}
+
+function applyRoundedFont(lbl: Label): void {
+    if (globalRoundedFont && globalRoundedFont.isValid) {
+        lbl.useSystemFont = false;
+        lbl.font = globalRoundedFont;
+    } else {
+        pendingFontLabels.push(lbl);
+        loadGlobalRoundedFont();
+    }
+}
 
 export function hexColor(hex: string, alpha = 255): Color {
     const clean = hex.replace('#', '');
@@ -98,6 +174,7 @@ export function hexColor(hex: string, alpha = 255): Color {
 }
 
 export function preloadUIArt(): void {
+    loadGlobalRoundedFont();
     const paths = Object.values(UIArt);
     for (const p of paths) {
         const fullPath = `${p}/spriteFrame`;
@@ -136,6 +213,60 @@ export function applyPanelSprite(node: Node, resPath: string, sliced = true, tin
     else sp.color = new Color(255, 255, 255, 255);
     loadSprite(sp, resPath, sliced);
     return sp;
+}
+
+export function makeRadialProgressRing(
+    parent: Node,
+    size: number,
+    resPath: string,
+    fillStart = 0.25,
+    clockwise = true
+): { root: Node; setProgress: (ratio: number) => void } {
+    const root = makeNode('RadialXpRing', size, size, parent);
+    const sp = root.addComponent(Sprite);
+    sp.trim = false;
+    sp.sizeMode = Sprite.SizeMode.CUSTOM;
+    sp.type = Sprite.Type.FILLED;
+    sp.fillType = Sprite.FillType.RADIAL;
+    sp.fillCenter = new Vec2(0.5, 0.5);
+    sp.fillStart = fillStart;
+    let curRatio = 0;
+
+    const applyRange = () => {
+        const r = Math.max(0, Math.min(1, curRatio));
+        sp.fillRange = clockwise ? -r : r;
+    };
+
+    const fullPath = `${resPath}/spriteFrame`;
+    const applyFrame = (sf: SpriteFrame) => {
+        if (!sp || !sp.isValid) return;
+        sp.trim = false;
+        sp.sizeMode = Sprite.SizeMode.CUSTOM;
+        sp.type = Sprite.Type.FILLED;
+        sp.fillType = Sprite.FillType.RADIAL;
+        sp.fillCenter = new Vec2(0.5, 0.5);
+        sp.fillStart = fillStart;
+        sp.spriteFrame = sf;
+        applyRange();
+    };
+
+    const cached = spriteCache.get(fullPath);
+    if (cached && cached.isValid) {
+        applyFrame(cached);
+    } else {
+        resources.load(fullPath, SpriteFrame, (err, sf) => {
+            if (err || !sf) return;
+            spriteCache.set(fullPath, sf);
+            applyFrame(sf);
+        });
+    }
+
+    const setProgress = (ratio: number) => {
+        curRatio = ratio;
+        applyRange();
+    };
+    applyRange();
+    return { root, setProgress };
 }
 
 export function makeNode(name: string, w: number, h: number, parent?: Node): Node {
@@ -201,6 +332,7 @@ export function makeLabel(
 ): Label {
     const node = makeNode('Lbl', w || 100, h || fontSize + 8, parent);
     const lbl = node.addComponent(Label);
+    applyRoundedFont(lbl);
     lbl.string = text;
     lbl.fontSize = fontSize;
     lbl.lineHeight = Math.round(fontSize * 1.38);
@@ -285,17 +417,20 @@ export function makeRoundWoodButton(
     size: number,
     text: string,
     fontSize = 15,
-    onClick?: () => void
-): { node: Node; btn: Button; label: Label } {
+    onClick?: () => void,
+    artRes: string = UIArt.BTN_ROUND_WOOD_V2
+): { node: Node; btn: Button; label: Label; sprite: Sprite } {
     const node = makeNode('RoundWoodBtn', size, size, parent);
-    applyPanelSprite(node, UIArt.BTN_ROUND_WOOD, false);
-    const label = makeLabel(node, text, fontSize, '#FFFDF5', size - 8, size - 8, HorizontalTextAlignment.CENTER, false, '#462A15', 1.6);
+    const sprite = applyPanelSprite(node, artRes, false);
+    sprite.trim = false;
+    const label = makeLabel(node, text, fontSize, '#FFFDF5', size - 8, size - 8, HorizontalTextAlignment.CENTER, false, '#462A15', 1.7);
     label.node.setPosition(0, 1, 0);
+    label.node.active = text.length > 0;
     const btn = node.addComponent(Button);
     btn.transition = Button.Transition.SCALE;
     btn.zoomScale = 0.92;
     if (onClick) node.on(Button.EventType.CLICK, onClick);
-    return { node, btn, label };
+    return { node, btn, label, sprite };
 }
 
 export function makeOrbButton(
@@ -346,6 +481,44 @@ export function makeScrollView(parent: Node, w: number, h: number, spacing = 8, 
     layout.paddingBottom = padding;
     layout.paddingLeft = padding;
     layout.paddingRight = padding;
+
+    sv.content = content;
+    return { root, scroll: sv, content };
+}
+
+export function makeHorizontalScrollView(
+    parent: Node,
+    w: number,
+    h: number,
+    spacing = 4,
+    padding = 4
+): { root: Node; scroll: ScrollView; content: Node } {
+    const root = makeNode('HScrollView', w, h, parent);
+    const sv = root.addComponent(ScrollView);
+    sv.horizontal = true;
+    sv.vertical = false;
+    sv.inertia = true;
+    sv.elastic = true;
+    sv.brake = 0.72;
+
+    const view = makeNode('View', w, h, root);
+    const mask = view.addComponent(Mask);
+    mask.type = Mask.Type.GRAPHICS_RECT;
+
+    const content = makeNode('Content', w, h, view);
+    const cui = content.getComponent(UITransform)!;
+    cui.setAnchorPoint(0, 0.5);
+    content.setPosition(-w / 2, 0, 0);
+
+    const layout = content.addComponent(Layout);
+    layout.type = Layout.Type.HORIZONTAL;
+    layout.resizeMode = Layout.ResizeMode.CONTAINER;
+    layout.spacingX = spacing;
+    layout.paddingLeft = padding;
+    layout.paddingRight = padding;
+    layout.paddingTop = 0;
+    layout.paddingBottom = 0;
+    layout.verticalDirection = Layout.VerticalDirection.TOP_TO_BOTTOM;
 
     sv.content = content;
     return { root, scroll: sv, content };

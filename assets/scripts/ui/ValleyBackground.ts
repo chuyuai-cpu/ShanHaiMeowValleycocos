@@ -70,11 +70,9 @@ export class ValleyBackground {
 
         let texPath = 'textures/ghibli/bg_valley_sunny';
         if (this.region === 'town') {
-            texPath = 'textures/ghibli/bg_town';
+            texPath = 'textures/ghibli/bg_town_v2';
         } else if (this.region === 'chengnan') {
             texPath = 'textures/ghibli/bg_chengnan';
-        } else if (this.weather === 'rainy') {
-            texPath = 'textures/ghibli/bg_valley_rainy';
         }
 
         if (texPath !== this.lastTex) {
@@ -102,17 +100,8 @@ export class ValleyBackground {
         const w = this.w;
         const h = this.h;
         g.clear();
-        if (this.region === 'dryland' && this.weather === 'cloudy') {
-            // Soft Marnie-style cool misty glaze on cloudy days
-            g.fillColor = hexColor('#C8DCE4', 52);
-            g.rect(-w / 2, -h / 2, w, h);
-            g.fill();
-        } else if (this.region === 'town') {
-            // Subtle warm lantern readability glaze over central town area
-            g.fillColor = hexColor('#FFF6E6', 36);
-            g.rect(-w / 2, -h / 2, w, h);
-            g.fill();
-        }
+        // Keep dryland background 100% pure original artwork (zero opacity wash / haze)
+        // Keep both dryland and town backgrounds 100% pure lossless original artwork
     }
 
     tick(dt: number): void {

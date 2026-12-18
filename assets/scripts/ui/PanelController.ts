@@ -47,12 +47,13 @@ export class PanelController {
 
     constructor(parent: Node, visW: number, visH: number, navY: number, drawerH = 740) {
         const navW = 720;
-        const navH = 104;
+        const navH = 117; // exact 675:110 ratio matching dock_wood_v2.png
         this.navRoot = makeNode('BottomNav', navW, navH, parent);
         this.navRoot.setPosition(0, navY, 0);
-        applyPanelSprite(this.navRoot, UIArt.NAV_DOCK_FULL, false);
+        const dockSp = applyPanelSprite(this.navRoot, UIArt.DOCK_WOOD_V2, false);
+        dockSp.trim = false;
 
-        // 5 interactive arched-parchment hitboxes aligned 1:1 with nav_dock_full.png
+        // 5 interactive wooden-tab hitboxes aligned 1:1 with dock_wood_v2.png
         const btnW = 128;
         const startX = -256;
         const stepX = 128;
@@ -60,13 +61,13 @@ export class PanelController {
             const tabNode = makeNode(`Tab_${t.id}`, btnW, navH, this.navRoot);
             tabNode.setPosition(startX + idx * stepX, 0, 0);
 
-            const activeBg = makeNode('ActiveGlow', 110, 82, tabNode);
-            activeBg.setPosition(0, -4, 0);
-            drawBox(activeBg, 110, 82, '#FFF2C028', '#F2BA4E', 16, 3);
+            const activeBg = makeNode('ActiveGlow', 114, 88, tabNode);
+            activeBg.setPosition(0, -6, 0);
+            drawBox(activeBg, 114, 88, '#FFF2C030', '#F2BA4E', 14, 3);
             activeBg.active = false;
 
             const dot = makeNode('Dot', 14, 14, tabNode);
-            dot.setPosition(38, 30, 0);
+            dot.setPosition(38, 28, 0);
             drawBox(dot, 14, 14, '#E04B3A', '#FFF8E2', 7, 1.8);
             dot.active = false;
 

@@ -13,6 +13,7 @@ import {
     Layout,
     Layers,
     Node,
+    ScrollView,
     Sprite,
     Tween,
     tween,
@@ -40,10 +41,12 @@ import {
     hexColor,
     loadSprite,
     makeButton,
+    makeHorizontalScrollView,
     makeLabel,
     makeNode,
     makeOrbButton,
     makeProgressBar,
+    makeRadialProgressRing,
     makeRoundWoodButton,
     makeScrollView,
     preloadUIArt,
@@ -63,9 +66,9 @@ export class Main extends Component {
     private lvLbl!: Label;
     private xpBar!: { root: Node; setProgress: (r: number) => void };
     private dayWeatherLbl!: Label;
-    private speedBtn!: { node: Node; label: Label };
-    private soundBtn!: { node: Node; label: Label };
-    private bgmBtn!: { node: Node; label: Label };
+    private speedBtn!: { node: Node; label: Label; sprite: Sprite };
+    private soundBtn!: { node: Node; label: Label; sprite: Sprite };
+    private bgmBtn!: { node: Node; label: Label; sprite: Sprite };
     private mapBtns: Map<string, { node: Node; sprite: Sprite; label: Label; setActiveState: (active: boolean, unlocked: boolean) => void }> = new Map();
 
     private drylandStage!: Node;
@@ -81,7 +84,10 @@ export class Main extends Component {
 
     private bottomControlsRow!: Node;
     private hotbarPanel!: Node;
+    private hotbarScroll!: { root: Node; scroll: ScrollView; content: Node };
     private hotbarRow!: Node;
+    private hotbarHintL!: Node;
+    private hotbarHintR!: Node;
     private orbCluster!: Node;
     private waterAllBtn!: { node: Node };
     private fertAllBtn!: { node: Node };
@@ -185,80 +191,76 @@ export class Main extends Component {
         // 1. Illustrated Weather-Reactive Ghibli Valley Background
         this.valleyBg = new ValleyBackground(root, visW, visH);
 
-        // 2. Airy Ghibli Top HUD (overlapping Lv medallion + tucked coin capsule + day tag + 4 round wood buttons)
-        const hudY = topY - 46;
-        const topHud = makeNode('TopHUD', 704, 88, root);
+        // 2. Healing Wood-Frame Top HUD aligned to 03_linggu_town_layer_1.png (720×1280)
+        const hudY = topY - 56;
+        const topHud = makeNode('TopHUD', 720, 96, root);
         topHud.setPosition(0, hudY, 0);
 
-        // Coin Capsule tucked snugly behind LvBadge on the left
-        this.goldPillNode = makeNode('GoldPill', 168, 42, topHud);
-        this.goldPillNode.setPosition(-212, 14, 0);
-        applyPanelSprite(this.goldPillNode, UIArt.HUD_CAPSULE, true);
-        const coinIc = makeNode('Coin', 26, 26, this.goldPillNode);
-        coinIc.setPosition(-44, 0, 0);
-        loadSprite(coinIc.addComponent(Sprite), 'textures/svg/ui_coin');
-        this.goldLbl = makeLabel(this.goldPillNode, '120', 18, '#FFFDF5', 100, 28, HorizontalTextAlignment.RIGHT, false, '#462A15', 1.8);
-        this.goldLbl.node.setPosition(24, 1, 0);
+        // Left cat-avatar wooden bar (386:76 aspect ratio)
+        const leftBar = makeNode('GoldPill', 364, 72, topHud);
+        leftBar.setPosition(-164, 0, 0);
+        const lbSp = applyPanelSprite(leftBar, UIArt.TOP_HUD_LEFT_V2, false);
+        lbSp.trim = false;
+        this.goldPillNode = leftBar;
 
-        // Day & Weather Parchment Tag snugly tucked under Coin Capsule
-        const dwNode = makeNode('DayWeather', 146, 26, topHud);
-        dwNode.setPosition(-208, -16, 0);
-        applyPanelSprite(dwNode, UIArt.CARD_PARCHMENT, true);
-        this.dayWeatherLbl = makeLabel(dwNode, '第1天 晴', 12, UITheme.COL_WOOD_DARK, 136, 22, HorizontalTextAlignment.CENTER);
+        this.lvLbl = makeLabel(leftBar, 'Lv.1', 16, '#FFFDF5', 70, 24, HorizontalTextAlignment.CENTER, false, '#4A2B12', 1.8);
+        this.lvLbl.node.setPosition(-88, 13, 0);
 
-        // Wooden Level Medallion overlapping left edge of GoldPill
-        const lvBadge = makeNode('LvBadge', 84, 84, topHud);
-        lvBadge.setPosition(-304, 0, 0);
-        applyPanelSprite(lvBadge, UIArt.BADGE_LEVEL, false);
-        this.lvLbl = makeLabel(lvBadge, 'Lv.1', 18, '#FFFDF5', 66, 28, HorizontalTextAlignment.CENTER, false, '#462A15', 1.9);
-        this.lvLbl.node.setPosition(0, 7, 0);
-        this.xpBar = makeProgressBar(lvBadge, 50, 6, '#8CD95B', '#3A2110');
-        this.xpBar.root.setPosition(0, -15, 0);
+        this.xpBar = makeProgressBar(leftBar, 53, 8, '#F0B64B', '#4A2B1200');
+        this.xpBar.root.setPosition(-88, -10, 0);
 
-        // Center-Right Round Wooden Control Buttons (keeping right side open for WeChat capsule)
-        this.speedBtn = makeRoundWoodButton(topHud, 44, '1×', 14, () => {
+        this.goldLbl = makeLabel(leftBar, '120', 18, '#FFFDF5', 132, 26, HorizontalTextAlignment.LEFT, false, '#4A2B12', 1.8);
+        this.goldLbl.node.setPosition(90, 0, 0);
+
+        // Right weather parchment plaque (114:54 aspect ratio)
+        const weatherPlaque = makeNode('WeatherPlaque', 118, 56, topHud);
+        weatherPlaque.setPosition(86, 0, 0);
+        const wpSp = applyPanelSprite(weatherPlaque, UIArt.TOP_HUD_WEATHER_V2, false);
+        wpSp.trim = false;
+        this.dayWeatherLbl = makeLabel(weatherPlaque, '第1天 晴', 12, '#4A2B12', 64, 38, HorizontalTextAlignment.CENTER, true);
+        this.dayWeatherLbl.node.setPosition(22, 0, 0);
+
+        // 4 Compact Round Wooden Control Buttons (speed, sfx, bgm, menu)
+        this.speedBtn = makeRoundWoodButton(topHud, 44, '1x', 15, () => {
             AudioManager.playClick();
             const cur = GameState.S.settings.speed;
             GameState.S.settings.speed = cur === 1 ? 2 : (cur === 2 ? 3 : 1);
             GameState.saveSoon();
             this.refreshTopLive();
-        });
-        this.speedBtn.node.setPosition(-82, 12, 0);
+        }, UIArt.BTN_ROUND_WOOD_V2);
+        this.speedBtn.node.setPosition(176, 0, 0);
 
-        this.soundBtn = makeRoundWoodButton(topHud, 44, '🔊', 16, () => this.toggleSound());
-        this.soundBtn.node.setPosition(-30, 12, 0);
+        this.soundBtn = makeRoundWoodButton(topHud, 44, '', 15, () => this.toggleSound(), UIArt.BTN_ROUND_SPEAKER);
+        this.soundBtn.node.setPosition(224, 0, 0);
 
-        this.bgmBtn = makeRoundWoodButton(topHud, 44, '🎵', 16, () => this.toggleBgm());
-        this.bgmBtn.node.setPosition(22, 12, 0);
+        this.bgmBtn = makeRoundWoodButton(topHud, 44, '', 15, () => this.toggleBgm(), UIArt.BTN_ROUND_MUSIC);
+        this.bgmBtn.node.setPosition(272, 0, 0);
 
-        const menuBtn = makeRoundWoodButton(topHud, 44, '☰', 18, () => {
+        const menuBtn = makeRoundWoodButton(topHud, 44, '', 16, () => {
             AudioManager.playClick();
             this.showMenuModal();
-        });
-        menuBtn.node.setPosition(74, 12, 0);
+        }, UIArt.BTN_ROUND_MENU);
+        menuBtn.node.setPosition(320, 0, 0);
 
-        // 3. Upper-Left Leafy Branch + Hanging Wooden Map Signboards
-        const mapSignRoot = makeNode('MapSignboards', 186, 166, root);
-        mapSignRoot.setPosition(-274, topY - 180, 0);
-        const branch = makeNode('BranchHanger', 186, 46, mapSignRoot);
-        branch.setPosition(10, 72, 0);
-        applyPanelSprite(branch, UIArt.BRANCH_HANGER, false);
+        // 3. Full-Width Horizontal Braided Rope + Hanging Map Tabs (03_linggu_town_layer_1.png style)
+        const mapSignRoot = makeNode('MapSignboards', 720, 96, root);
+        mapSignRoot.setPosition(0, hudY - 82, 0);
 
-        const ropeG = makeNode('Ropes', 4, 126, mapSignRoot);
-        drawBox(ropeG, 4, 126, '#6E4728', '#462A15', 2, 0.8);
-        ropeG.setPosition(-42, 4, 0);
-        const ropeG2 = makeNode('Ropes2', 4, 126, mapSignRoot);
-        drawBox(ropeG2, 4, 126, '#6E4728', '#462A15', 2, 0.8);
-        ropeG2.setPosition(42, 4, 0);
+        const rope = makeNode('RopeStrip', 720, 19, mapSignRoot);
+        rope.setPosition(0, 16, 0);
+        const rpSp = applyPanelSprite(rope, UIArt.ROPE_STRIP_V2, false);
+        rpSp.trim = false;
 
+        const signXs = [-204, 0, 204];
         GameData.MAPS.forEach((mp, idx) => {
-            const signNode = makeNode(`MapSign_${mp.id}`, 142, 38, mapSignRoot);
-            signNode.setPosition(0, 40 - idx * 44, 0);
+            const signNode = makeNode(`MapSign_${mp.id}`, 144, 76, mapSignRoot);
+            signNode.setPosition(signXs[idx], -6, 0);
             const sp = signNode.addComponent(Sprite);
             sp.sizeMode = Sprite.SizeMode.CUSTOM;
-            sp.type = Sprite.Type.SLICED;
-            const lbl = makeLabel(signNode, mp.n, 14, '#FFFDF7', 128, 26, HorizontalTextAlignment.CENTER, false, '#462A15', 1.6);
-            lbl.node.setPosition(0, 1, 0);
+            sp.type = Sprite.Type.SIMPLE;
+            sp.trim = false;
+            const lbl = makeLabel(signNode, mp.n, 16, '#FFFDF7', 126, 28, HorizontalTextAlignment.CENTER, false, '#4A2B12', 1.8);
+            lbl.node.setPosition(0, -10, 0);
 
             const btn = signNode.addComponent(Button);
             btn.transition = Button.Transition.SCALE;
@@ -269,21 +271,32 @@ export class Main extends Component {
             });
 
             const setActiveState = (active: boolean, unlocked: boolean) => {
-                loadSprite(sp, active ? UIArt.WOOD_PLAQUE : UIArt.HUD_CAPSULE, true);
-                sp.color = unlocked ? new Color(255, 255, 255, 255) : hexColor('#B8AE9E', 220);
-                lbl.color = hexColor(active ? '#FFFDF7' : (unlocked ? '#FBEFD8' : '#D4C8B4'));
+                const uiT = signNode.getComponent(UITransform)!;
+                if (active) {
+                    uiT.setContentSize(166, 90);
+                    signNode.setPosition(signXs[idx], -4, 0);
+                    loadSprite(sp, UIArt.TAB_SIGN_ACTIVE_V2, false);
+                    lbl.node.setPosition(0, -12, 0);
+                } else {
+                    uiT.setContentSize(144, 76);
+                    signNode.setPosition(signXs[idx], -8, 0);
+                    loadSprite(sp, UIArt.TAB_SIGN_IDLE_V2, false);
+                    lbl.node.setPosition(0, -10, 0);
+                }
+                sp.color = unlocked ? new Color(255, 255, 255, 255) : hexColor('#C8BEB0', 235);
+                lbl.color = hexColor(active ? '#FFFDF7' : (unlocked ? '#FFF6E2' : '#E0D5C2'));
             };
             this.mapBtns.set(mp.id, { node: signNode, sprite: sp, label: lbl, setActiveState });
         });
 
-        // 4. Bottom Controls Layout (Sculpted Wood Dock + Twig Seed Tray & Staggered 3 Orbs)
-        const navH = 104;
+        // 4. Bottom Controls Layout — 1:1 aligned to 03_linggu_town_layer_1.png (720×1280)
+        const navH = 117;
         const navY = botY + navH / 2;
-        const controlsY = navY + navH / 2 + 64;
+        const controlsY = botY + 191;
 
         // Stage safe vertical bounds (guarantees zero overlap on 9:16, 9:19.5, and short 3:4 screens!)
         const stageTop = topY - 90;
-        const stageBot = controlsY + 58;
+        const stageBot = controlsY + 86;
         const stageW = 704;
         const stageH = Math.max(440, stageTop - stageBot);
         const stageCenterY = (stageTop + stageBot) / 2;
@@ -295,32 +308,38 @@ export class Main extends Component {
         this.townStageUI = new TownStageUI(stageRoot, stageW - 8, stageH - 8);
         this.buildChengnanStage(stageRoot, stageW, stageH);
 
-        // Bottom Controls Row: Left Rope-Tied Twig Seed Tray + Right Staggered Triangle Orbs
-        this.bottomControlsRow = makeNode('BottomControlsRow', 704, 132, root);
+        // Bottom Controls Row: Left Wooden Seed Tray (with clipped horizontal scroll) + Right Staggered Triangle Orbs
+        this.bottomControlsRow = makeNode('BottomControlsRow', 720, 184, root);
         this.bottomControlsRow.setPosition(0, controlsY, 0);
 
-        this.hotbarPanel = makeNode('SeedTray', 474, 118, this.bottomControlsRow);
-        this.hotbarPanel.setPosition(-116, -4, 0);
-        applyPanelSprite(this.hotbarPanel, UIArt.SEED_TRAY, false);
-        this.hotbarRow = makeNode('HotbarRow', 394, 86, this.hotbarPanel);
-        this.hotbarRow.setPosition(0, -2, 0);
-        const hl = this.hotbarRow.addComponent(Layout);
-        hl.type = Layout.Type.HORIZONTAL;
-        hl.spacingX = 2;
-        hl.paddingLeft = 0;
-        hl.resizeMode = Layout.ResizeMode.NONE;
+        this.hotbarPanel = makeNode('SeedTray', 434, 164, this.bottomControlsRow);
+        this.hotbarPanel.setPosition(-120, 0, 0);
+        const traySp = applyPanelSprite(this.hotbarPanel, UIArt.SEED_TRAY_V2, false);
+        traySp.trim = false;
+        this.hotbarScroll = makeHorizontalScrollView(this.hotbarPanel, 376, 114, 4, 2);
+        this.hotbarScroll.root.setPosition(0, -1, 0);
+        this.hotbarRow = this.hotbarScroll.content;
 
-        this.orbCluster = makeNode('OrbCluster', 228, 146, this.bottomControlsRow);
-        this.orbCluster.setPosition(234, 6, 0);
+        const hintL = makeLabel(this.hotbarPanel, '‹', 20, '#FFFDF5', 22, 34, HorizontalTextAlignment.CENTER, false, '#4A2B12', 1.8);
+        hintL.node.setPosition(-198, -1, 0);
+        this.hotbarHintL = hintL.node;
+        this.hotbarHintL.active = false;
+        const hintR = makeLabel(this.hotbarPanel, '›', 20, '#FFFDF5', 22, 34, HorizontalTextAlignment.CENTER, false, '#4A2B12', 1.8);
+        hintR.node.setPosition(198, -1, 0);
+        this.hotbarHintR = hintR.node;
+        this.hotbarHintR.active = false;
 
-        this.waterAllBtn = makeOrbButton(this.orbCluster, 86, UIArt.ORB_WATER, '', '#1B445E', () => this.onWaterAllPressed());
-        this.waterAllBtn.node.setPosition(-14, 34, 0);
+        this.orbCluster = makeNode('OrbCluster', 240, 184, this.bottomControlsRow);
+        this.orbCluster.setPosition(236, 0, 0);
 
-        this.fertAllBtn = makeOrbButton(this.orbCluster, 76, UIArt.ORB_FERT, '', '#244C1E', () => GameState.fertilizeAll());
-        this.fertAllBtn.node.setPosition(-50, -26, 0);
+        this.waterAllBtn = makeOrbButton(this.orbCluster, 92, UIArt.ORB_WATER, '', '#1B445E', () => this.onWaterAllPressed());
+        this.waterAllBtn.node.setPosition(-10, 56, 0);
 
-        this.harvestAllBtn = makeOrbButton(this.orbCluster, 98, UIArt.ORB_HARVEST, '', '#6E3C0C', () => this.onHarvestAllPressed());
-        this.harvestAllBtn.node.setPosition(48, -16, 0);
+        this.fertAllBtn = makeOrbButton(this.orbCluster, 84, UIArt.ORB_FERT, '', '#244C1E', () => GameState.fertilizeAll());
+        this.fertAllBtn.node.setPosition(-48, -32, 0);
+
+        this.harvestAllBtn = makeOrbButton(this.orbCluster, 110, UIArt.ORB_HARVEST, '', '#6E3C0C', () => this.onHarvestAllPressed());
+        this.harvestAllBtn.node.setPosition(55, -25, 0);
 
         // 5. Unified Carved Wood Bottom Dock + Slide-up Field-Journal Drawer
         const drawerH = Math.min(760, Math.round(visH * 0.62));
@@ -359,28 +378,32 @@ export class Main extends Component {
     private buildDrylandStage(parent: Node, w: number, h: number): void {
         this.drylandStage = makeNode('DrylandStage', w, h, parent);
 
-        // Generous Ghibli sky, clouds, terraced hills & pavilion breathing room (~30% of stage height)
-        const skyBreathing = Math.min(278, Math.max(106, Math.floor(h * 0.30)));
-        const blockRowH = 40;
+        // Generous Ghibli sky, clouds, terraced hills & pavilion breathing room (~40.5% of stage height)
+        const skyBreathing = Math.min(368, Math.max(96, Math.floor(h * 0.405)));
+        const blockRowH = 44;
         const strollerH = 48;
-        const gapX = 8;
-        const gapY = 6;
 
-        // Compact Centered Wooden 1区~6区 Tabs
-        const pegW = 84;
-        const pegGap = 8;
+        // Carved Wooden 1区~6区 Tabs with Golden Paw (active) & Corner Padlock (locked) matching 01_main_farm.jpg
+        const pegW = 70;
+        const pegGap = 5;
         const totalPegW = GameData.BLOCK_COUNT * pegW + (GameData.BLOCK_COUNT - 1) * pegGap;
         const pegStartX = -totalPegW / 2 + pegW / 2;
         const pegY = h / 2 - skyBreathing - blockRowH / 2;
 
         for (let bi = 0; bi < GameData.BLOCK_COUNT; bi++) {
-            const tabNode = makeNode(`BlockTab_${bi + 1}`, pegW, 40, this.drylandStage);
+            const tabNode = makeNode(`BlockTab_${bi + 1}`, pegW, 44, this.drylandStage);
             tabNode.setPosition(pegStartX + bi * (pegW + pegGap), pegY, 0);
             const sp = tabNode.addComponent(Sprite);
             sp.sizeMode = Sprite.SizeMode.CUSTOM;
-            sp.type = Sprite.Type.SLICED;
-            const lbl = makeLabel(tabNode, `${bi + 1}区`, 15, UITheme.COL_WOOD_DARK, pegW - 10, 26, HorizontalTextAlignment.CENTER);
+            sp.type = Sprite.Type.SIMPLE;
+            sp.trim = false;
+            const lbl = makeLabel(tabNode, `${bi + 1}区`, 15, '#4A2B12', pegW - 8, 24, HorizontalTextAlignment.CENTER);
             lbl.node.setPosition(0, 1, 0);
+            const lockIc = makeNode('LockCorner', 22, 22, tabNode);
+            lockIc.setPosition(pegW / 2 - 7, 15, 0);
+            const lockSp = applyPanelSprite(lockIc, UIArt.BLOCK_LOCK_MINI, false);
+            lockSp.trim = false;
+            lockIc.active = false;
             const btn = tabNode.addComponent(Button);
             btn.transition = Button.Transition.SCALE;
             btn.zoomScale = 0.94;
@@ -393,27 +416,48 @@ export class Main extends Component {
                 }
             });
             const setActiveState = (active: boolean, unlocked: boolean) => {
-                loadSprite(sp, active ? UIArt.TAB_BLOCK_ACTIVE : UIArt.TAB_BLOCK_WOOD, true);
-                sp.color = unlocked || active ? new Color(255, 255, 255, 255) : hexColor('#D9CEBC', 235);
-                lbl.color = hexColor(active ? '#5A3212' : '#FFFDF5');
+                const uiT = tabNode.getComponent(UITransform)!;
+                if (active) {
+                    uiT.setContentSize(78, 56);
+                    loadSprite(sp, UIArt.BLOCK_TAB_ACTIVE_V2, false);
+                    lbl.node.setPosition(-2, 0, 0);
+                    lbl.color = hexColor('#5A3212');
+                } else {
+                    uiT.setContentSize(70, 44);
+                    loadSprite(sp, UIArt.BLOCK_TAB_WOOD_V2, false);
+                    lbl.node.setPosition(0, 1, 0);
+                    lbl.color = hexColor('#4A2B12');
+                }
+                sp.color = unlocked || active ? new Color(255, 255, 255, 255) : hexColor('#E6DCD0', 245);
+                lockIc.active = !unlocked;
             };
             this.blockTabs.push({ node: tabNode, sprite: sp, label: lbl, setActiveState });
         }
 
-        // 3 cols x 4 rows 3/4 perspective wooden raised beds
-        const plotW = 216;
-        const availH = Math.max(260, h - skyBreathing - blockRowH - strollerH - 18);
-        const plotH = Math.min(136, Math.max(62, Math.floor((availH - gapY * 3) / 4)));
-        const gridTopY = pegY - blockRowH / 2 - 8 - plotH / 2;
+        // 3 cols x 4 rows TRUE 1-point perspective wooden raised beds (matching 01_main_farm.jpg)
+        const naturalRowW = [158, 170, 181, 194];
+        const naturalRowH = [94, 104, 112, 120];
+        const naturalColStep = [165, 178, 192, 207];
+        const naturalRowGap = [5, 5, 10];
+        const totalNaturalH = naturalRowH.reduce((a, b) => a + b, 0) + naturalRowGap.reduce((a, b) => a + b, 0);
 
-        for (let i = 0; i < GameData.PLOTS_PER_BLOCK; i++) {
-            const col = i % 3;
-            const row = Math.floor(i / 3);
-            const x = -(plotW + gapX) + col * (plotW + gapX);
-            const y = gridTopY - row * (plotH + gapY);
-            const card = new PlotCard(this.drylandStage, i, 'dryland', plotW, plotH);
-            card.root.setPosition(x, y, 0);
-            this.dryPlotCards.push(card);
+        const availH = Math.max(240, h - skyBreathing - blockRowH - strollerH - 34);
+        const fit = Math.min(1.0, availH / totalNaturalH);
+        let curTopY = pegY - blockRowH / 2 - 12;
+
+        for (let row = 0; row < 4; row++) {
+            const rw = Math.round(naturalRowW[row] * fit);
+            const rh = Math.round(naturalRowH[row] * fit);
+            const cStep = Math.round(naturalColStep[row] * fit);
+            const y = curTopY - rh / 2;
+            for (let col = 0; col < 3; col++) {
+                const i = row * 3 + col;
+                const x = (col - 1) * cStep;
+                const card = new PlotCard(this.drylandStage, i, 'dryland', rw, rh);
+                card.root.setPosition(x, y, 0);
+                this.dryPlotCards.push(card);
+            }
+            curTopY -= rh + Math.round((naturalRowGap[row] || 0) * fit);
         }
 
         // Strolling Beasts & Home Visitors Bar tucked cleanly at bottom of stage
@@ -528,10 +572,10 @@ export class Main extends Component {
         const need = GameData.xpNeed(lv);
         this.xpBar.setProgress(lv >= GameData.MAX_LEVEL ? 1 : GameState.S.xp / Math.max(1, need));
         const wdef = GameData.WEATHER_DEFS[GameState.S.weather] || GameData.WEATHER_DEFS.sunny;
-        this.dayWeatherLbl.string = `第${GameState.S.day}天 · ${wdef.icon}`;
-        this.speedBtn.label.string = `${GameState.S.settings.speed}×`;
-        this.soundBtn.label.string = GameState.S.settings.sound ? '🔊' : '🔇';
-        this.bgmBtn.label.string = AudioManager.bgmEnabled ? '🎵' : '🔕';
+        this.dayWeatherLbl.string = `第${GameState.S.day}天\n${wdef.icon}`;
+        this.speedBtn.label.string = `${GameState.S.settings.speed}x`;
+        this.soundBtn.sprite.color = GameState.S.settings.sound ? new Color(255, 255, 255, 255) : hexColor('#9A8F82', 210);
+        this.bgmBtn.sprite.color = AudioManager.bgmEnabled ? new Color(255, 255, 255, 255) : hexColor('#9A8F82', 210);
     }
 
     private refreshAll(): void {
@@ -573,7 +617,7 @@ export class Main extends Component {
             const info = GameState.getBlockInfo(bi);
             const tab = this.blockTabs[bi];
             if (!info.unlocked) {
-                tab.label.string = `${bi + 1}区🔒`;
+                tab.label.string = `${bi + 1}区`;
                 tab.setActiveState(false, false);
             } else {
                 const readyMark = info.ready > 0 ? `★${info.ready}` : '';
@@ -630,49 +674,62 @@ export class Main extends Component {
         this.fertAllBtn.node.active = showFert;
         this.harvestAllBtn.node.active = true;
         if (showWater && showFert) {
-            this.waterAllBtn.node.setPosition(-18, 34, 0);
-            this.fertAllBtn.node.setPosition(-54, -26, 0);
-            this.harvestAllBtn.node.setPosition(48, -16, 0);
+            this.waterAllBtn.node.setPosition(-10, 56, 0);
+            this.fertAllBtn.node.setPosition(-48, -32, 0);
+            this.harvestAllBtn.node.setPosition(55, -25, 0);
         } else if (showWater) {
-            this.waterAllBtn.node.setPosition(-22, 26, 0);
-            this.harvestAllBtn.node.setPosition(48, -16, 0);
+            this.waterAllBtn.node.setPosition(-14, 48, 0);
+            this.harvestAllBtn.node.setPosition(55, -25, 0);
         } else {
-            this.harvestAllBtn.node.setPosition(38, -12, 0);
+            this.harvestAllBtn.node.setPosition(44, -18, 0);
         }
 
         const crops = GameData.getCropsByTerrain(reg === 'chengnan' ? 'water' : 'dryland');
         const selKey: 'sel' | 'sel_water' = reg === 'chengnan' ? 'sel_water' : 'sel';
         const curSel = GameState.S[selKey];
-        const slotW = reg === 'chengnan' ? 96 : 64;
+        const slotW = 90;
 
         crops.forEach((c) => {
             const unlk = GameState.S.level >= c.unlock;
             const cnt = GameState.S.seeds[c.id] || 0;
             const isSel = c.id === curSel && unlk;
 
-            const item = makeNode(`Seed_${c.id}`, slotW, 68, this.hotbarRow);
+            const item = makeNode(`Seed_${c.id}`, slotW, 110, this.hotbarRow);
 
-            const circle = makeNode('Circle', 44, 44, item);
-            circle.setPosition(0, 8, 0);
-            applyPanelSprite(circle, UIArt.ICON_SLOT, false, isSel ? '#FFE6A8' : (unlk ? '#FFFFFF' : '#CFC6B8'));
+            const ringSize = isSel ? 86 : 76;
+            const ring = makeNode('Ring', ringSize, ringSize, item);
+            ring.setPosition(0, 10, 0);
+            const ringSp = applyPanelSprite(ring, isSel ? UIArt.SEED_SLOT_ACTIVE_V2 : UIArt.SEED_SLOT_RING_V2, false);
+            ringSp.trim = false;
+            if (!unlk) ringSp.color = hexColor('#CFC6B8', 220);
 
-            const ic = makeNode('Ic', 30, 30, circle);
+            const ic = makeNode('Ic', 46, 46, ring);
             const sp = ic.addComponent(Sprite);
             loadSprite(sp, GameData.cropIconRes(c.id, 2), false);
-            if (!unlk) sp.color = hexColor('#8F877A', 170);
+            if (!unlk) sp.color = hexColor('#8F877A', 175);
 
-            if (isSel) {
-                const ring = makeNode('SelRing', 48, 48, item);
-                ring.setPosition(0, 8, 0);
-                drawBox(ring, 48, 48, '#00000000', UITheme.COL_PERSIM, 24, 2.5);
-            }
+            const cntBadge = makeNode('Cnt', 38, 18, ring);
+            cntBadge.setPosition(22, -24, 0);
+            drawBox(cntBadge, 38, 18, isSel ? '#C87822' : '#5A381CE8', '#F2D69A', 9, 1.2);
+            makeLabel(
+                cntBadge,
+                unlk ? `×${cnt}` : `L${c.unlock}`,
+                11,
+                '#FFFDF5',
+                34,
+                16,
+                HorizontalTextAlignment.CENTER
+            );
 
-            const cntBadge = makeNode('Cnt', 32, 16, item);
-            cntBadge.setPosition(16, -6, 0);
-            drawBox(cntBadge, 32, 16, isSel ? UITheme.COL_PERSIM : '#5A3A1E', '#FFF8E2', 7, 1);
-            makeLabel(cntBadge, unlk ? `×${cnt}` : `L${c.unlock}`, 10, '#FFFDF7', 30, 14, HorizontalTextAlignment.CENTER);
-
-            makeLabel(item, c.n, 11, isSel ? UITheme.COL_PERSIM_DARK : UITheme.COL_WOOD_DARK, slotW - 2, 16, HorizontalTextAlignment.CENTER).node.setPosition(0, -24, 0);
+            makeLabel(
+                item,
+                c.n,
+                12,
+                isSel ? '#6E3C0C' : UITheme.COL_WOOD_DARK,
+                slotW - 4,
+                20,
+                HorizontalTextAlignment.CENTER
+            ).node.setPosition(0, -38, 0);
 
             const btn = item.addComponent(Button);
             btn.transition = Button.Transition.SCALE;
@@ -687,6 +744,11 @@ export class Main extends Component {
                 this.refreshHotbar();
             });
         });
+
+        this.hotbarHintL.active = crops.length > 4;
+        this.hotbarHintR.active = crops.length > 4;
+        this.hotbarRow.getComponent(Layout)?.updateLayout(true);
+        this.hotbarScroll.scroll.scrollToLeft(0);
     }
 
     private onWaterAllPressed(): void {

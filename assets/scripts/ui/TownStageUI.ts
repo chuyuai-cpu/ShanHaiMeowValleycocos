@@ -1,17 +1,26 @@
-import { HorizontalTextAlignment, Layout, Node, ScrollView } from 'cc';
+import { Button, HorizontalTextAlignment, Label, Layout, Node, ScrollView, UITransform } from 'cc';
 import { AudioManager } from '../core/AudioManager';
 import { GameState, HeroineState } from '../core/GameState';
 import { GameData } from '../data/GameData';
 import {
     applyPanelSprite,
     destroyChildren,
-    makeButton,
+    drawBox,
     makeLabel,
     makeNode,
     makeScrollView,
     UIArt,
     UITheme,
 } from './UIHelper';
+
+const SOIL_CUBES = [
+    UIArt.SOIL_CUBE_0,
+    UIArt.SOIL_CUBE_1,
+    UIArt.SOIL_CUBE_2,
+    UIArt.SOIL_CUBE_3,
+    UIArt.SOIL_CUBE_4,
+    UIArt.SOIL_CUBE_5,
+];
 
 export class TownStageUI {
     readonly root: Node;
@@ -22,29 +31,77 @@ export class TownStageUI {
     constructor(parent: Node, w: number, h: number) {
         this.width = w;
         this.root = makeNode('TownStage', w, h, parent);
-        // Leave generous twilight lantern canal vista at top (~22% of stage)
-        const skyPad = Math.min(180, Math.max(88, Math.floor(h * 0.21)));
-        const viewH = Math.max(320, h - skyPad);
-        const svRes = makeScrollView(this.root, w, viewH, 10, 10);
-        svRes.root.setPosition(0, -skyPad / 2, 0);
+        // Keep clear of the horizontal rope-hanging map tabs while showcasing the sunset bridge & blossoms
+        const topClear = Math.min(220, Math.max(150, Math.floor(h * 0.24)));
+        const bottomExtend = 162;
+        const viewH = Math.max(440, h - topClear + bottomExtend);
+        const svRes = makeScrollView(this.root, w, viewH, 12, 8);
+        svRes.root.setPosition(0, (-topClear - bottomExtend) / 2, 0);
         this.sv = svRes.scroll;
         this.content = svRes.content;
+    }
+
+    /** Crisp flat-drawn wooden/golden pill buttons matching 03_linggu_town reference (zero 9-slice squash). */
+    private makeTownBtn(
+        parent: Node,
+        w: number,
+        h: number,
+        text: string,
+        variant: 'wood' | 'gold' | 'water' | 'muted',
+        fontSize: number,
+        onClick: () => void
+    ): Node {
+        const node = makeNode('TownBtn', w, h, parent);
+        const palette = {
+            wood: { fill: '#7D512C', border: '#4A2B12', txt: '#FFFDF7', outline: '#3B200B' },
+            gold: { fill: '#F0B64B', border: '#9A5F14', txt: '#4A2609', outline: '' },
+            water: { fill: '#5796BA', border: '#27536E', txt: '#FFFDF7', outline: '#1E435A' },
+            muted: { fill: '#B8A893', border: '#7D6D58', txt: '#4B3A2A', outline: '' },
+        }[variant];
+
+        drawBox(node, w, h, palette.fill, palette.border, Math.min(10, Math.floor(h * 0.34)), 1.6, 1);
+        const lbl = makeLabel(
+            node,
+            text,
+            fontSize,
+            palette.txt,
+            w - 10,
+            h - 2,
+            HorizontalTextAlignment.CENTER,
+            false,
+            palette.outline || undefined,
+            1.2
+        );
+        lbl.node.setPosition(0, 1, 0);
+
+        const btn = node.addComponent(Button);
+        btn.transition = Button.Transition.SCALE;
+        btn.zoomScale = 0.94;
+        node.on(Button.EventType.CLICK, onClick);
+        return node;
     }
 
     rebuild(): void {
         if (!GameState.S) return;
         const prevOff = this.sv.getScrollOffset();
         destroyChildren(this.content);
-        const cw = this.width - 24;
+        const cw = this.width - 16;
 
-        this.addSectionLabel('G土匠 · 灵土坊（6大格扩建与土壤升级）');
-        this.buildSoilMasterCard(cw);
+        // 1. 【土匠 · 灵土坊】 rope-cornered wooden frame with 6 isometric soil cubes
+        this.buildSoilMasterFrame(cw);
 
-        this.addSectionLabel('小镇奇遇 · 伙伴交互');
-        for (const hid of ['chen_qianqian', 'qinghe']) {
-            this.buildHeroineCard(cw, hid);
+        // 2. 【小镇奇遇 · 伙伴交互】 rope-cornered floral frame with 陈芊芊 & 青禾
+        this.buildPartnerFrame(cw);
+
+        // 3. 【灵谷镇商铺】 rope-cornered wooden frame + featured shop (百草堂)
+        this.buildShopHeaderFrame(cw);
+
+        // Remaining shops (cards matching the exact warm cream style)
+        for (let i = 1; i < GameData.TOWN_SHOPS.length; i++) {
+            this.buildShopCard(cw - 16, GameData.TOWN_SHOPS[i]);
         }
 
+        // 4. 灵谷镇街坊
         this.addSectionLabel('灵谷镇街坊');
         const npcs: Array<[string, string, string]> = [
             ['npc_a', 'A大夫', '百草堂'],
@@ -55,151 +112,305 @@ export class TownStageUI {
             ['npc_f', 'F小二', '水月茶肆'],
         ];
         for (const [key, name, place] of npcs) {
-            const card = this.makeCard(cw, 60, false);
-            const l = makeLabel(card, `${name} · ${place}`, 15, UITheme.COL_INK, cw - 154, 26, HorizontalTextAlignment.LEFT);
-            l.node.setPosition(-54, 0, 0);
-            const b = makeButton(card, 104, 34, '聊两句', 'ghost', 13, () => {
+            const card = makeNode('NpcCard', cw - 16, 56, this.content);
+            drawBox(card, cw - 16, 56, '#FAF1DFF5', '#B99262', 14, 1.8);
+            const l = makeLabel(card, `${name} · ${place}`, 15, UITheme.COL_WOOD_DARK, cw - 170, 26, HorizontalTextAlignment.LEFT);
+            l.node.setPosition(-50, 0, 0);
+            const b = this.makeTownBtn(card, 102, 34, '聊两句', 'wood', 13, () => {
                 AudioManager.playClick();
                 GameState.talkToTownNpc(key);
             });
-            b.node.setPosition(cw / 2 - 68, 0, 0);
+            b.setPosition((cw - 16) / 2 - 66, 0, 0);
         }
 
-        this.addSectionLabel('灵谷镇商铺（高价收购 · 好感加成）');
-        for (const sh of GameData.TOWN_SHOPS) {
-            this.buildShopCard(cw, sh);
-        }
         this.content.getComponent(Layout)?.updateLayout();
         this.sv.scrollToOffset(prevOff, 0, false);
     }
 
     private addSectionLabel(txt: string): void {
-        const row = makeNode('SecLbl', this.width - 24, 38, this.content);
+        const row = makeNode('SecLbl', this.width - 32, 36, this.content);
         applyPanelSprite(row, UIArt.HUD_CAPSULE, true);
-        const l = makeLabel(row, `❖ ${txt}`, 14, '#FFFDF7', this.width - 64, 26, HorizontalTextAlignment.LEFT, false, '#462A15', 1.4);
+        const l = makeLabel(row, `❖ ${txt}`, 14, '#FFFDF7', this.width - 72, 24, HorizontalTextAlignment.LEFT, false, '#462A15', 1.4);
         l.node.setPosition(0, 1, 0);
     }
 
-    private makeCard(w: number, h: number, locked = false): Node {
-        const card = makeNode('TownCard', w, h, this.content);
-        applyPanelSprite(card, locked ? UIArt.CARD_LOCKED : UIArt.CARD_PARCHMENT, true);
-        return card;
-    }
+    private buildSoilMasterFrame(cw: number): void {
+        const fh = Math.round(cw * (301 / 665)); // ~308px preserving exact aspect ratio
+        const frame = makeNode('SoilFrame', cw, fh, this.content);
+        const sp = applyPanelSprite(frame, UIArt.TOWN_FRAME_SOIL, false);
+        sp.trim = false;
 
-    private buildSoilMasterCard(cw: number): void {
-        const card = this.makeCard(cw, 214, false);
         const redOk = GameState.isRedSoilUnlocked();
 
-        const title = makeLabel(card, 'G土匠 · 灵土师', 16, UITheme.COL_WOOD_DARK, 240, 24, HorizontalTextAlignment.LEFT);
-        title.node.setPosition(-cw / 2 + 140, 80, 0);
-
-        const talkBtn = makeButton(card, 98, 32, '聊两句', 'ghost', 13, () => {
+        // Top-right live 聊两句 button inside the wooden header area
+        const talkBtn = this.makeTownBtn(frame, 108, 34, '聊两句', 'wood', 13, () => {
             AudioManager.playClick();
             GameState.talkToSoilMaster();
         });
-        talkBtn.node.setPosition(cw / 2 - 68, 80, 0);
+        talkBtn.setPosition(cw / 2 - 96, fh / 2 - 66, 0);
 
-        const tip = makeLabel(
-            card,
-            `黄土(1.0×) → 黑土(1.25×,产量+1) → 红土(1.55×,产量+2,${redOk ? '已解锁' : '山海谷主解锁'})`,
-            12, UITheme.COL_INKS, cw - 36, 22, HorizontalTextAlignment.LEFT
+        // Concise subtitle centered directly under the pot+shovel plaque (no shrink!)
+        const sub = makeLabel(
+            frame,
+            redOk ? '黄土 → 黑土 → 红土（已满阶解锁）' : '黄土 → 黑土 → 红土（山海谷主解锁）',
+            13,
+            '#6E4C2D',
+            320,
+            26,
+            HorizontalTextAlignment.CENTER
         );
-        tip.node.setPosition(0, 50, 0);
+        sub.overflow = Label.Overflow.NONE;
+        sub.node.setPosition(0, fh / 2 - 70, 0);
 
-        const cellW = Math.floor((cw - 56) / 3);
+        // 3 × 2 soil cube cards inside the cleaned parchment area
+        const innerW = cw - 92;
+        const cellGapX = 12;
+        const cellGapY = 10;
+        const cellW = Math.floor((innerW - cellGapX * 2) / 3);
+        const cellH = Math.floor((fh - 142 - cellGapY) / 2);
+        const gridTopY = fh / 2 - 94 - cellH / 2;
+
         for (let bi = 0; bi < GameData.BLOCK_COUNT; bi++) {
             const col = bi % 3;
             const row = Math.floor(bi / 3);
-            const x = -cw / 2 + 18 + cellW / 2 + col * (cellW + 10);
-            const y = 6 - row * 64;
+            const x = -innerW / 2 + cellW / 2 + col * (cellW + cellGapX);
+            const y = gridTopY - row * (cellH + cellGapY);
 
             const info = GameState.getBlockInfo(bi);
             const tdef = GameData.SOIL_TIERS[info.soil_tier];
-            const cell = makeNode(`BlockCell${bi}`, cellW, 56, card);
+            const cell = makeNode(`BlockCell${bi}`, cellW, cellH, frame);
             cell.setPosition(x, y, 0);
-            applyPanelSprite(cell, info.unlocked ? UIArt.CARD_PARCHMENT : UIArt.CARD_LOCKED, true);
+            drawBox(cell, cellW, cellH, info.unlocked ? '#FDF6E8' : '#ECE2CF', '#D2B892', 12, 1.5);
 
-            const l = makeLabel(cell, `第${bi + 1}格 · ${info.unlocked ? tdef.short : '未扩建'}`, 12, UITheme.COL_INK, cellW - 10, 18, HorizontalTextAlignment.CENTER);
-            l.node.setPosition(0, 14, 0);
+            // Cute isometric soil cube icon on left
+            const cubeSz = Math.min(54, cellH - 12);
+            const cube = makeNode('Cube', cubeSz, cubeSz, cell);
+            cube.setPosition(-cellW / 2 + cubeSz / 2 + 8, 0, 0);
+            const csp = applyPanelSprite(cube, SOIL_CUBES[bi % 6], false);
+            csp.trim = false;
 
+            const txW = cellW - cubeSz - 20;
+            const txCenterX = (-cellW / 2 + cubeSz + 14) + txW / 2;
+            const nameLbl = makeLabel(
+                cell,
+                `第${bi + 1}格 · ${info.unlocked ? tdef.short : '未扩'}`,
+                14,
+                UITheme.COL_WOOD_DARK,
+                txW,
+                22,
+                HorizontalTextAlignment.LEFT
+            );
+            nameLbl.overflow = Label.Overflow.SHRINK;
+            nameLbl.node.setPosition(txCenterX, cellH * 0.22, 0);
+
+            const btnW = Math.max(94, txW - 4);
+            const btnH = 28;
             if (!info.unlocked) {
                 const cost = GameData.BLOCK_COSTS[bi];
-                const b = makeButton(cell, cellW - 20, 24, `扩建${GameData.fmtNum(cost)}`, 'ghost', 11, () => GameState.unlockBlock(bi));
-                b.node.setPosition(0, -11, 0);
+                const b = this.makeTownBtn(cell, btnW, btnH, `扩建 ${GameData.fmtNum(cost)}`, 'wood', 11, () => {
+                    AudioManager.playClick();
+                    GameState.unlockBlock(bi);
+                });
+                b.setPosition(txCenterX, -cellH * 0.18, 0);
             } else if (info.soil_tier === 0) {
                 const cost = GameData.SOIL_TIERS[1].cost;
-                const b = makeButton(cell, cellW - 20, 24, `升黑土${GameData.fmtNum(cost)}`, 'prime', 11, () => GameState.upgradeBlockSoil(bi));
-                b.node.setPosition(0, -11, 0);
+                const b = this.makeTownBtn(cell, btnW, btnH, `升黑土 ${GameData.fmtNum(cost)}`, 'gold', 11, () => {
+                    AudioManager.playClick();
+                    GameState.upgradeBlockSoil(bi);
+                });
+                b.setPosition(txCenterX, -cellH * 0.18, 0);
             } else if (info.soil_tier === 1) {
                 const cost = GameData.SOIL_TIERS[2].cost;
-                const b = makeButton(cell, cellW - 20, 24, redOk ? `升红土${GameData.fmtNum(cost)}` : '谷主解锁', 'water', 11, () => GameState.upgradeBlockSoil(bi));
-                b.node.setPosition(0, -11, 0);
-                if (!redOk) b.setStyle('ghost', true, true);
+                const b = this.makeTownBtn(
+                    cell,
+                    btnW,
+                    btnH,
+                    redOk ? `升红土 ${GameData.fmtNum(cost)}` : '谷主解锁',
+                    redOk ? 'water' : 'muted',
+                    11,
+                    () => {
+                        AudioManager.playClick();
+                        GameState.upgradeBlockSoil(bi);
+                    }
+                );
+                b.setPosition(txCenterX, -cellH * 0.18, 0);
             } else {
-                const ml = makeLabel(cell, '已满阶红土', 11, UITheme.COL_LEAF_DARK, cellW - 10, 20, HorizontalTextAlignment.CENTER);
-                ml.node.setPosition(0, -11, 0);
+                const ml = makeLabel(cell, '已满阶红土', 12, UITheme.COL_LEAF_DARK, txW, 22, HorizontalTextAlignment.LEFT);
+                ml.node.setPosition(txCenterX, -cellH * 0.18, 0);
             }
         }
     }
 
-    private buildHeroineCard(cw: number, hid: string): void {
-        const hs = GameState.S.story[hid] as HeroineState;
-        const name = hid === 'chen_qianqian' ? '陈芊芊' : '青禾';
-        const act = hs.act || 0;
-        const unlocked = act >= 1;
-        const card = this.makeCard(cw, 98, !unlocked);
+    private buildPartnerFrame(cw: number): void {
+        const fh = Math.round(cw * (326 / 669)); // ~331px preserving exact aspect ratio
+        const frame = makeNode('PartnerFrame', cw, fh, this.content);
+        const sp = applyPanelSprite(frame, UIArt.TOWN_FRAME_PARTNER, false);
+        sp.trim = false;
 
-        // Ghibli watercolor circular portrait medallion on the left
-        const portrait = makeNode('Portrait', 72, 72, card);
-        portrait.setPosition(-cw / 2 + 52, 0, 0);
-        applyPanelSprite(portrait, hid === 'chen_qianqian' ? UIArt.PORTRAIT_CHEN : UIArt.PORTRAIT_QINGHE, false);
+        const innerW = cw - 92;
+        const rowH = Math.floor((fh - 118) / 2);
+        const ids = ['chen_qianqian', 'qinghe'];
 
-        let statusText = '';
-        if (!unlocked) {
+        ids.forEach((hid, idx) => {
+            const hs = GameState.S.story[hid] as HeroineState;
+            const name = hid === 'chen_qianqian' ? '陈芊芊' : '青禾';
+            const act = hs.act || 0;
+            const unlocked = act >= 1;
+
+            const cardY = (fh / 2 - 74 - rowH / 2) - idx * (rowH + 10);
+            const card = makeNode(`Partner_${hid}`, innerW, rowH, frame);
+            card.setPosition(0, cardY, 0);
+            drawBox(card, innerW, rowH, unlocked ? '#FDF7EA' : '#EFE5D4', '#D2B892', 14, 1.5);
+
+            // Circular watercolor portrait
+            const pSz = Math.min(78, rowH - 12);
+            const portrait = makeNode('Portrait', pSz, pSz, card);
+            portrait.setPosition(-innerW / 2 + pSz / 2 + 12, 0, 0);
+            const psp = applyPanelSprite(
+                portrait,
+                hid === 'chen_qianqian' ? UIArt.PORTRAIT_CHEN_V2 : UIArt.PORTRAIT_QINGHE_V2,
+                false
+            );
+            psp.trim = false;
+
             const needVisit = hid === 'chen_qianqian' ? 7 : 11;
-            statusText = `多来灵谷镇走动即可偶遇（第${needVisit}次进镇触发）`;
-        } else if (act === 1) {
-            statusText = '已在镇上初逢，点击交谈继续了解近况';
-        } else if (act === 2 && !hs.gift1_done) {
-            statusText = hid === 'chen_qianqian' ? '需要：温性调理灵草（赠礼推进）' : '需要：解毒灵草（赠礼推进）';
-        } else if (act === 3 && !hs.gift2_done) {
-            statusText = hid === 'chen_qianqian' ? '需要：丹炉温补成品（赠礼推进）' : '需要：丹炉清毒/安神成品（赠礼推进）';
-        } else if (act === 3 && hs.gift2_done) {
-            statusText = '已约定回山海喵谷主院串门，返回主谷即可相见';
-        } else if (act === 4) {
-            statusText = `常来主谷串门中（来访 ${hs.revisit_count}/3 次开启第5幕）`;
-        } else {
-            statusText = '第一阶段相知达成 · 已解锁院内自动化协助';
-        }
-
-        const l1 = makeLabel(card, name, 16, UITheme.COL_WOOD_DARK, 220, 24, HorizontalTextAlignment.LEFT);
-        l1.node.setPosition(-cw / 2 + 210, 20, 0);
-        const l2 = makeLabel(card, statusText, 12, UITheme.COL_INKS, cw - 300, 38, HorizontalTextAlignment.LEFT, true);
-        l2.node.setPosition(-30, -14, 0);
-
-        if (unlocked) {
-            const needGift = (act === 2 && !hs.gift1_done) || (act === 3 && !hs.gift2_done);
-            const tb = makeButton(card, 88, 34, '交谈', 'ghost', 13, () => {
-                AudioManager.playClick();
-                GameState.interactHeroineInTown(hid);
-            });
-            tb.node.setPosition(cw / 2 - 60, needGift ? 19 : 0, 0);
-
-            if (needGift) {
-                const gb = makeButton(card, 88, 34, '赠礼', 'prime', 13, () => {
-                    AudioManager.playClick();
-                    GameState.openGiftPicker(hid);
-                });
-                gb.node.setPosition(cw / 2 - 60, -19, 0);
+            let statusText = '';
+            if (!unlocked) {
+                statusText = `多来灵谷镇走动即可偶遇（第${needVisit}次进镇触发）`;
+            } else if (act === 1) {
+                statusText = '已在镇上初逢，点击交谈继续了解近况';
+            } else if (act === 2 && !hs.gift1_done) {
+                statusText = hid === 'chen_qianqian' ? '需要：温性调理灵草（赠礼推进）' : '需要：解毒灵草（赠礼推进）';
+            } else if (act === 3 && !hs.gift2_done) {
+                statusText = hid === 'chen_qianqian' ? '需要：丹炉温补成品（赠礼推进）' : '需要：丹炉清毒/安神成品（赠礼推进）';
+            } else if (act === 3 && hs.gift2_done) {
+                statusText = '已约定回山海喵谷串门，返回主谷即可相见';
+            } else if (act === 4) {
+                statusText = `常来主谷串门中（来访 ${hs.revisit_count}/3 次）`;
+            } else {
+                statusText = '第一阶段相知达成 · 已解锁院内协助';
             }
-        }
+
+            const textLeft = -innerW / 2 + pSz + 26;
+            const rightReserve = unlocked ? 124 : 20;
+            const textW = innerW - pSz - 26 - rightReserve;
+
+            const nameLbl = makeLabel(card, name, 18, UITheme.COL_WOOD_DARK, 100, 26, HorizontalTextAlignment.LEFT);
+            nameLbl.overflow = Label.Overflow.NONE;
+            nameLbl.node.setPosition(textLeft + 50, rowH * 0.24, 0);
+
+            const stageLbl = makeLabel(
+                card,
+                unlocked ? `阶段：第${act}幕` : `第${needVisit}次进镇解锁`,
+                13,
+                '#8B6642',
+                160,
+                22,
+                HorizontalTextAlignment.LEFT
+            );
+            stageLbl.overflow = Label.Overflow.NONE;
+            stageLbl.node.setPosition(textLeft + 150, rowH * 0.23, 0);
+
+            // Clean 1-line speech bubble matching 03_linggu_town_layer_3
+            const bubW = textW;
+            const bubH = 34;
+            const bub = makeNode('Speech', bubW, bubH, card);
+            bub.setPosition(textLeft + bubW / 2, -rowH * 0.16, 0);
+            drawBox(bub, bubW, bubH, '#EFE2C9', '#DEC6A2', 10, 1.0);
+            const stLbl = makeLabel(bub, statusText, 13, '#5E3D22', bubW - 22, bubH - 6, HorizontalTextAlignment.LEFT, false);
+            stLbl.getComponent(UITransform)!.setContentSize(bubW - 22, bubH - 6);
+            stLbl.overflow = Label.Overflow.SHRINK;
+            stLbl.node.setPosition(0, 0, 0);
+
+            // Right buttons
+            if (unlocked) {
+                const needGift = (act === 2 && !hs.gift1_done) || (act === 3 && !hs.gift2_done);
+                const tb = this.makeTownBtn(card, 92, 34, '交谈', 'wood', 13, () => {
+                    AudioManager.playClick();
+                    GameState.interactHeroineInTown(hid);
+                });
+                tb.setPosition(innerW / 2 - 58, needGift ? 19 : 0, 0);
+
+                if (needGift) {
+                    const gb = this.makeTownBtn(card, 92, 34, '赠礼', 'gold', 13, () => {
+                        AudioManager.playClick();
+                        GameState.openGiftPicker(hid);
+                    });
+                    gb.setPosition(innerW / 2 - 58, -19, 0);
+                }
+            }
+        });
+    }
+
+    private buildShopHeaderFrame(cw: number): void {
+        const sh = GameData.TOWN_SHOPS[0];
+        if (!sh) return;
+        const fh = Math.round(cw * (177 / 651)); // ~185px matching 03_linggu_town_layer_4
+        const frame = makeNode('ShopFrame', cw, fh, this.content);
+        const sp = applyPanelSprite(frame, UIArt.TOWN_FRAME_SHOP, false);
+        sp.trim = false;
+
+        const innerW = cw - 92;
+        const innerH = fh - 86;
+        const card = makeNode('ShopInner', innerW, innerH, frame);
+        card.setPosition(0, -10, 0);
+        drawBox(card, innerW, innerH, '#FDF7EA', '#D2B892', 12, 1.4);
+
+        const iconSz = Math.min(72, innerH - 10);
+        const icon = makeNode('ShopIcon', iconSz, iconSz, card);
+        icon.setPosition(-innerW / 2 + iconSz / 2 + 12, 0, 0);
+        const isp = applyPanelSprite(icon, UIArt.SHOP_BAICAO_V2, false);
+        isp.trim = false;
+
+        const unlk = GameState.isTownShopUnlocked(sh.id);
+        const tLeft = -innerW / 2 + iconSz + 26;
+        const titleLbl = makeLabel(card, `${sh.n}`, 18, UITheme.COL_WOOD_DARK, 110, 26, HorizontalTextAlignment.LEFT);
+        titleLbl.overflow = Label.Overflow.NONE;
+        titleLbl.node.setPosition(tLeft + 55, 15, 0);
+
+        const tag = makeNode('MulTag', 112, 24, card);
+        tag.setPosition(tLeft + 138, 15, 0);
+        drawBox(tag, 112, 24, '#FBE29D', '#D29B3F', 10, 1.2);
+        const tagLbl = makeLabel(tag, `高价 ${sh.priceMul.toFixed(2)}×`, 12, '#6E3C0C', 104, 20, HorizontalTextAlignment.CENTER);
+        tagLbl.overflow = Label.Overflow.NONE;
+
+        const desc = unlk ? sh.desc : `${sh.lockTip}`;
+        const descW = innerW - iconSz - 160;
+        const dLbl = makeLabel(card, desc, 13, '#6E4C2D', descW, 24, HorizontalTextAlignment.LEFT);
+        dLbl.overflow = Label.Overflow.SHRINK;
+        dLbl.node.setPosition(tLeft + descW / 2, -16, 0);
+
+        const acceptedItems = GameData.INV_ORDER.filter((id) => (GameState.S.inv[id] || 0) > 0 && GameState.townShopAccepts(sh.id, id));
+        const btnTxt = !unlk ? '未解锁' : (acceptedItems.length > 0 ? '出售1件' : '暂无货');
+        const goBtn = this.makeTownBtn(
+            card,
+            98,
+            38,
+            btnTxt,
+            unlk && acceptedItems.length > 0 ? 'gold' : 'muted',
+            13,
+            () => {
+                AudioManager.playClick();
+                if (!unlk) {
+                    GameState.emit('toast_requested', sh.lockTip || '尚未解锁该商铺', 'warn');
+                    return;
+                }
+                if (acceptedItems.length > 0) {
+                    GameState.sellToTownShop(sh.id, acceptedItems[0], 1);
+                } else {
+                    GameState.emit('toast_requested', '仓库暂无本店收购的货物', 'info');
+                }
+            }
+        );
+        goBtn.setPosition(innerW / 2 - 62, 0, 0);
     }
 
     private buildShopCard(cw: number, sh: typeof GameData.TOWN_SHOPS[number]): void {
         const unlk = GameState.isTownShopUnlocked(sh.id);
         const acceptedItems = GameData.INV_ORDER.filter((id) => (GameState.S.inv[id] || 0) > 0 && GameState.townShopAccepts(sh.id, id));
-        const h = !unlk ? 92 : (acceptedItems.length > 0 ? 92 + acceptedItems.length * 40 : 88);
-        const card = this.makeCard(cw, h, !unlk);
+        const h = !unlk ? 88 : (acceptedItems.length > 0 ? 88 + acceptedItems.length * 40 : 84);
+        const card = makeNode('ShopCard', cw, h, this.content);
+        drawBox(card, cw, h, unlk ? '#FAF1DFF5' : '#EDE2CEE8', '#B99262', 14, 1.8);
 
         const topY = h / 2 - 24;
         const npc = GameData.getTownNpc(sh.npc);
@@ -227,19 +438,25 @@ export class TownStageUI {
         if (unlk) {
             if (acceptedItems.length === 0) {
                 const el = makeLabel(card, '仓库暂无本店收购的货物', 12, UITheme.COL_INKS, cw - 36, 22, HorizontalTextAlignment.LEFT);
-                el.node.setPosition(0, topY - 56, 0);
+                el.node.setPosition(0, topY - 54, 0);
             } else {
                 acceptedItems.forEach((itemId, idx) => {
-                    const y = topY - 58 - idx * 38;
+                    const y = topY - 56 - idx * 38;
                     const have = GameState.S.inv[itemId];
                     const p = GameState.townPriceOf(sh.id, itemId);
                     const il = makeLabel(card, `${GameState.ITEMS[itemId].n} ×${have} (${p}金/件)`, 13, UITheme.COL_INK, cw - 216, 24, HorizontalTextAlignment.LEFT);
                     il.node.setPosition(-90, y, 0);
 
-                    const b1 = makeButton(card, 76, 30, '卖1件', 'ghost', 12, () => GameState.sellToTownShop(sh.id, itemId, 1));
-                    b1.node.setPosition(cw / 2 - 144, y, 0);
-                    const bAll = makeButton(card, 82, 30, '全售', 'prime', 12, () => GameState.sellToTownShop(sh.id, itemId, have));
-                    bAll.node.setPosition(cw / 2 - 58, y, 0);
+                    const b1 = this.makeTownBtn(card, 76, 30, '卖1件', 'wood', 12, () => {
+                        AudioManager.playClick();
+                        GameState.sellToTownShop(sh.id, itemId, 1);
+                    });
+                    b1.setPosition(cw / 2 - 144, y, 0);
+                    const bAll = this.makeTownBtn(card, 82, 30, '全售', 'gold', 12, () => {
+                        AudioManager.playClick();
+                        GameState.sellToTownShop(sh.id, itemId, have);
+                    });
+                    bAll.setPosition(cw / 2 - 58, y, 0);
                 });
             }
         }
