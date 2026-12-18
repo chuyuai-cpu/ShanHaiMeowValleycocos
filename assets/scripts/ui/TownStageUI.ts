@@ -1,4 +1,4 @@
-import { Button, HorizontalTextAlignment, Label, Layout, Node, ScrollView, UITransform } from 'cc';
+import { Button, HorizontalTextAlignment, Label, Layout, Node, ScrollView, tween, UIOpacity, UITransform, Vec3 } from 'cc';
 import { AudioManager } from '../core/AudioManager';
 import { GameState, HeroineState } from '../core/GameState';
 import { GameData } from '../data/GameData';
@@ -27,14 +27,17 @@ export class TownStageUI {
     private sv: ScrollView;
     private content: Node;
     private width: number;
+    private scrollHint: Node;
+    private scrollHintOp: UIOpacity;
+    private hintVisible = true;
 
     constructor(parent: Node, w: number, h: number) {
         this.width = w;
         this.root = makeNode('TownStage', w, h, parent);
         // Keep clear of the horizontal rope-hanging map tabs while showcasing the sunset bridge & blossoms.
         // Add a unified warm wooden backing board behind the 3 frames running flush to the bottom dock.
-        // Flush right underneath the lowered rope tabs (hudY - 315) so sunset bridge shines above & zero river gap below!
-        const topClear = Math.min(344, Math.max(220, Math.floor(h * 0.36)));
+        // Flush right underneath the unified rope tabs (hudY - 138) so zero river gap below & rock-steady tab switching!
+        const topClear = Math.min(156, Math.max(120, Math.floor(h * 0.17)));
         const bottomExtend = 178;
         const viewH = Math.max(440, h - topClear + bottomExtend);
         const svY = (-topClear - bottomExtend) / 2;
@@ -47,6 +50,45 @@ export class TownStageUI {
         svRes.root.setPosition(0, svY, 0);
         this.sv = svRes.scroll;
         this.content = svRes.content;
+
+        // Cute floating scroll-down guide pill resting right above bottom dock
+        const baseY = -h / 2 - 148;
+        this.scrollHint = makeNode('TownScrollHint', 252, 34, this.root);
+        this.scrollHint.setPosition(0, baseY, 0);
+        drawBox(this.scrollHint, 252, 34, '#5A381CE0', '#E8C27A', 17, 1.5, 1);
+        const hLbl = makeLabel(this.scrollHint, '下滑查看更多商铺与街坊 ⌄', 14, '#FFF8E6', 236, 26, HorizontalTextAlignment.CENTER);
+        hLbl.overflow = Label.Overflow.NONE;
+        this.scrollHintOp = this.scrollHint.addComponent(UIOpacity);
+        this.scrollHintOp.opacity = 240;
+
+        // Gentle breathing bob
+        tween(this.scrollHint)
+            .to(0.75, { position: new Vec3(0, baseY + 6, 0) }, { easing: 'sineInOut' })
+            .to(0.75, { position: new Vec3(0, baseY, 0) }, { easing: 'sineInOut' })
+            .union()
+            .repeatForever()
+            .start();
+
+        // Tap hint pill to smoothly scroll down
+        const hBtn = this.scrollHint.addComponent(Button);
+        hBtn.transition = Button.Transition.SCALE;
+        hBtn.zoomScale = 0.94;
+        this.scrollHint.on(Button.EventType.CLICK, () => {
+            AudioManager.playClick();
+            const maxOff = this.sv.getMaxScrollOffset();
+            this.sv.scrollToOffset({ x: 0, y: Math.min(maxOff.y, 420) } as never, 0.35, true);
+        });
+
+        // Auto-fade hint once user scrolls past 40%
+        svRes.root.on(ScrollView.EventType.SCROLLING, () => {
+            const maxY = Math.max(1, this.sv.getMaxScrollOffset().y);
+            const curY = this.sv.getScrollOffset().y;
+            const shouldShow = curY < maxY * 0.42;
+            if (shouldShow !== this.hintVisible) {
+                this.hintVisible = shouldShow;
+                tween(this.scrollHintOp).to(0.22, { opacity: shouldShow ? 240 : 0 }).start();
+            }
+        });
     }
 
     /** Crisp flat-drawn wooden/golden pill buttons matching 03_linggu_town reference (zero 9-slice squash). */
@@ -101,13 +143,8 @@ export class TownStageUI {
         // 2. 【小镇奇遇 · 伙伴交互】 rope-cornered floral frame with 陈芊芊 & 青禾
         this.buildPartnerFrame(cw);
 
-        // 3. 【灵谷镇商铺】 rope-cornered wooden frame + featured shop (百草堂)
-        this.buildShopHeaderFrame(cw);
-
-        // Remaining shops (cards matching the exact warm cream style)
-        for (let i = 1; i < GameData.TOWN_SHOPS.length; i++) {
-            this.buildShopCard(cw - 16, GameData.TOWN_SHOPS[i]);
-        }
+        // 3. 【灵谷镇商铺】 unified wooden+parchment container holding ALL 7 shops cleanly inside one frame!
+        this.buildAllShopsUnifiedFrame(cw);
 
         // 4. 灵谷镇街坊
         this.addSectionLabel('灵谷镇街坊');
@@ -349,6 +386,173 @@ export class TownStageUI {
                 }
             }
         });
+    }
+
+    private buildAllShopsUnifiedFrame(cw: number): void {
+        const innerW = cw - 92;
+        const padTop = 68;
+        const padBot = 46;
+        const gap = 10;
+
+        // Calculate exact card heights dynamically for all shops
+        const rows = GameData.TOWN_SHOPS.map((sh, idx) => {
+            const unlk = GameState.isTownShopUnlocked(sh.id);
+            const acceptedItems = GameData.INV_ORDER.filter((id) => (GameState.S.inv[id] || 0) > 0 && GameState.townShopAccepts(sh.id, id));
+            if (idx === 0) {
+                return { sh, idx, unlk, acceptedItems, cardH: 94, descText: unlk ? sh.desc : sh.lockTip, progText: '' };
+            }
+            let descText = sh.desc;
+            let progText = '';
+            if (!unlk) {
+                if (sh.hidden) {
+                    const have = GameState.S.crop_harvested[sh.unlockCrop || ''] || 0;
+                    const crop = GameData.getCrop(sh.unlockCrop || '');
+                    descText = `隐藏商铺：累计收获 ${sh.unlockNeed} 株「${crop ? crop.n : sh.unlockCrop}」后解锁`;
+                    progText = `进度 ${have}/${sh.unlockNeed}`;
+                } else {
+                    const st = GameState.getTownShopReqStatus(sh.id);
+                    descText = sh.lockTip;
+                    progText = `进度 ${st.cur}/${st.need} · 需 Lv.${st.req_lv}`;
+                }
+            }
+            const descW = innerW - 36;
+            const charsPerLine = Math.max(20, Math.floor(descW / 15));
+            const descLines = Math.max(1, Math.ceil(descText.length / charsPerLine));
+            const descBoxH = Math.max(24, descLines * 22 + 4);
+            const sellH = unlk ? (acceptedItems.length > 0 ? acceptedItems.length * 42 + 6 : 28) : 28;
+            const cardH = 44 + descBoxH + sellH + 14;
+            return { sh, idx, unlk, acceptedItems, cardH, descText, progText, descBoxH };
+        });
+
+        const listTotalH = rows.reduce((sum, r) => sum + r.cardH, 0) + gap * Math.max(0, rows.length - 1);
+        const frameH = padTop + listTotalH + padBot;
+
+        // Real hand-drawn 9-sliced 【灵谷镇商铺】 frame sprite matching SoilFrame & PartnerFrame!
+        const frame = makeNode('ShopGroupFrame', cw, frameH, this.content);
+        const frameSp = applyPanelSprite(frame, UIArt.TOWN_FRAME_SHOP, true);
+        frameSp.trim = false;
+
+        let curTopY = frameH / 2 - padTop;
+        for (const r of rows) {
+            const { sh, idx, unlk, acceptedItems, cardH, descText, progText } = r;
+            const cy = curTopY - cardH / 2;
+            const card = makeNode(`ShopItem_${sh.id}`, innerW, cardH, frame);
+            card.setPosition(0, cy, 0);
+            drawBox(card, innerW, cardH, unlk ? '#FDF7EA' : '#F2E7D2', unlk ? '#D2B892' : '#C4AC88', 12, 1.4);
+
+            if (idx === 0) {
+                // Featured shop (百草堂) with shopfront illustration
+                const iconSz = 68;
+                const icon = makeNode('ShopIcon', iconSz, iconSz, card);
+                icon.setPosition(-innerW / 2 + iconSz / 2 + 12, 0, 0);
+                const isp = applyPanelSprite(icon, UIArt.SHOP_BAICAO_V2, false);
+                isp.trim = false;
+
+                const tLeft = -innerW / 2 + iconSz + 26;
+                const tLbl = makeLabel(card, `${sh.n}`, 18, UITheme.COL_WOOD_DARK, 84, 26, HorizontalTextAlignment.LEFT);
+                tLbl.overflow = Label.Overflow.NONE;
+                const tUI = tLbl.getComponent(UITransform)!;
+                tUI.setAnchorPoint(0, 0.5);
+                tUI.setContentSize(84, 26);
+                tLbl.node.setPosition(tLeft, 18, 0);
+
+                const tag = makeNode('MulTag', 100, 24, card);
+                tag.setPosition(tLeft + 128, 18, 0);
+                drawBox(tag, 100, 24, '#FBE29D', '#D29B3F', 10, 1.2);
+                makeLabel(tag, `高价 ${sh.priceMul.toFixed(2)}×`, 12, '#6E3C0C', 92, 20, HorizontalTextAlignment.CENTER).overflow = Label.Overflow.NONE;
+
+                const descW = innerW - iconSz - 156;
+                const dLbl = makeLabel(card, descText, 14, '#5E3D22', descW, 42, HorizontalTextAlignment.LEFT, true);
+                dLbl.overflow = Label.Overflow.CLAMP;
+                dLbl.lineHeight = 19;
+                dLbl.getComponent(UITransform)!.setContentSize(descW, 42);
+                dLbl.node.setPosition(tLeft + descW / 2, -16, 0);
+
+                const btnTxt = !unlk ? '未解锁' : (acceptedItems.length > 0 ? '出售1件' : '暂无货');
+                const goBtn = this.makeTownBtn(card, 94, 34, btnTxt, unlk && acceptedItems.length > 0 ? 'gold' : 'muted', 13, () => {
+                    AudioManager.playClick();
+                    if (!unlk) {
+                        GameState.emit('toast_requested', sh.lockTip || '尚未解锁该商铺', 'warn');
+                        return;
+                    }
+                    if (acceptedItems.length > 0) GameState.sellToTownShop(sh.id, acceptedItems[0], 1);
+                    else GameState.emit('toast_requested', '仓库暂无本店收购的货物', 'info');
+                });
+                goBtn.setPosition(innerW / 2 - 60, 0, 0);
+            } else {
+                const topY = cardH / 2 - 24;
+                const npc = GameData.getTownNpc(sh.npc);
+
+                const titleW = Math.max(82, sh.n.length * 20 + 8);
+                const tLbl = makeLabel(card, sh.n, 18, UITheme.COL_WOOD_DARK, titleW, 28, HorizontalTextAlignment.LEFT);
+                tLbl.overflow = Label.Overflow.NONE;
+                const tUI = tLbl.getComponent(UITransform)!;
+                tUI.setAnchorPoint(0, 0.5);
+                tUI.setContentSize(titleW, 28);
+                const titleLeftX = -innerW / 2 + 18;
+                tLbl.node.setPosition(titleLeftX, topY, 0);
+
+                const tag = makeNode('MulTag', 100, 24, card);
+                tag.setPosition(titleLeftX + titleW + 58, topY, 0);
+                drawBox(tag, 100, 24, sh.hidden ? '#F6D5C8' : '#FBE29D', sh.hidden ? '#B9644C' : '#D29B3F', 10, 1.2);
+                makeLabel(
+                    tag,
+                    sh.hidden ? `${sh.priceMul.toFixed(2)}× 隐藏` : `高价 ${sh.priceMul.toFixed(2)}×`,
+                    12,
+                    sh.hidden ? '#7A2E1A' : '#6E3C0C',
+                    92,
+                    20,
+                    HorizontalTextAlignment.CENTER
+                ).overflow = Label.Overflow.NONE;
+
+                if (npc) {
+                    const npcPill = makeNode('NpcBadge', 112, 26, card);
+                    npcPill.setPosition(innerW / 2 - 70, topY, 0);
+                    drawBox(npcPill, 112, 26, '#EFE2C9', '#CDB28C', 11, 1.1);
+                    makeLabel(npcPill, npc.n, 13, '#5E3D22', 102, 22, HorizontalTextAlignment.CENTER).overflow = Label.Overflow.NONE;
+                }
+
+                const descW = innerW - 36;
+                const descBoxH = r.descBoxH || 26;
+                const dY = topY - 22 - descBoxH / 2;
+                const dLbl = makeLabel(card, descText, 14, '#5E3D22', descW, descBoxH, HorizontalTextAlignment.LEFT, true);
+                dLbl.lineHeight = 21;
+                dLbl.overflow = Label.Overflow.CLAMP;
+                dLbl.getComponent(UITransform)!.setContentSize(descW, descBoxH);
+                dLbl.node.setPosition(0, dY, 0);
+
+                const bottomTop = dY - descBoxH / 2 - 6;
+                if (!unlk) {
+                    const pPill = makeNode('ProgPill', 216, 24, card);
+                    pPill.setPosition(-innerW / 2 + 126, bottomTop - 10, 0);
+                    drawBox(pPill, 216, 24, '#E7D8BD', '#C5AE8A', 10, 1.0);
+                    makeLabel(pPill, `🔒 ${progText}`, 13, '#6E4C2D', 202, 20, HorizontalTextAlignment.CENTER).overflow = Label.Overflow.NONE;
+                } else if (acceptedItems.length === 0) {
+                    const el = makeLabel(card, '仓库暂无本店收购的货物', 13, '#8B6642', descW, 24, HorizontalTextAlignment.LEFT);
+                    el.getComponent(UITransform)!.setContentSize(descW, 24);
+                    el.node.setPosition(0, bottomTop - 12, 0);
+                } else {
+                    acceptedItems.forEach((itemId, sIdx) => {
+                        const sy = bottomTop - 18 - sIdx * 42;
+                        const have = GameState.S.inv[itemId];
+                        const p = GameState.townPriceOf(sh.id, itemId);
+                        const il = makeLabel(card, `${GameState.ITEMS[itemId].n} ×${have}  (${p}金/件)`, 14, UITheme.COL_INK, innerW - 226, 26, HorizontalTextAlignment.LEFT);
+                        il.getComponent(UITransform)!.setContentSize(innerW - 226, 26);
+                        il.node.setPosition(-innerW / 2 + 18 + (innerW - 226) / 2, sy, 0);
+
+                        this.makeTownBtn(card, 78, 32, '卖1件', 'wood', 13, () => {
+                            AudioManager.playClick();
+                            GameState.sellToTownShop(sh.id, itemId, 1);
+                        }).setPosition(innerW / 2 - 146, sy, 0);
+                        this.makeTownBtn(card, 84, 32, '全售', 'gold', 13, () => {
+                            AudioManager.playClick();
+                            GameState.sellToTownShop(sh.id, itemId, have);
+                        }).setPosition(innerW / 2 - 58, sy, 0);
+                    });
+                }
+            }
+            curTopY -= cardH + gap;
+        }
     }
 
     private buildShopHeaderFrame(cw: number): void {

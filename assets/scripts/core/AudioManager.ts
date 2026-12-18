@@ -14,10 +14,35 @@ class AudioManagerImpl {
     private bgmStep = 0;
     private bgmSource: AudioSource | null = null;
     private bgmNode: Node | null = null;
-    private bgmClip: AudioClip | null = null;
-    private bgmLoading = false;
-    private bgmLoadFailed = false;
+    private bgmClips: Record<string, AudioClip> = {};
+    private bgmLoadingMap: Record<string, boolean> = {};
+    private bgmLoadFailedMap: Record<string, boolean> = {};
+    private currentBgmKey: 'loading' | 'pastoral' | 'town' = 'loading';
     private lifecycleBound = false;
+
+    private bgmResourcePath(key: 'loading' | 'pastoral' | 'town'): string {
+        if (key === 'loading') return 'audio/bgm_loading';
+        return key === 'town' ? 'audio/bgm_town' : 'audio/bgm_pastoral';
+    }
+
+    playLoadingBgm(): void {
+        this.currentBgmKey = 'loading';
+        if (this.enabled && this.bgmEnabled) {
+            this.startBgm();
+        }
+    }
+
+    setRegion(region: string): void {
+        const nextKey: 'pastoral' | 'town' = region === 'town' ? 'town' : 'pastoral';
+        if (nextKey === this.currentBgmKey) {
+            if (this.enabled && this.bgmEnabled) this.startBgm();
+            return;
+        }
+        this.currentBgmKey = nextKey;
+        if (this.enabled && this.bgmEnabled) {
+            this.startBgm();
+        }
+    }
 
     private bindLifecycle(): void {
         if (this.lifecycleBound) return;
@@ -135,35 +160,42 @@ class AudioManagerImpl {
 
     private startBgm(): void {
         if (!this.enabled || !this.bgmEnabled) return;
-        if (this.bgmClip && this.bgmClip.isValid) {
+        const key = this.currentBgmKey;
+        const cached = this.bgmClips[key];
+        if (cached && cached.isValid) {
             this.stopBgmLoop();
             const src = this.ensureBgmSource();
             if (src) {
-                if (src.clip !== this.bgmClip) src.clip = this.bgmClip;
+                if (src.clip !== cached) {
+                    src.stop();
+                    src.clip = cached;
+                }
                 src.loop = true;
                 src.volume = 0.42;
                 if (!src.playing) src.play();
             }
             return;
         }
-        if (this.bgmLoadFailed) {
+        if (this.bgmLoadFailedMap[key]) {
             this.startBgmLoop();
             return;
         }
-        if (this.bgmLoading) return;
-        this.bgmLoading = true;
-        resources.load('audio/bgm_pastoral', AudioClip, (err, clip) => {
-            this.bgmLoading = false;
+        if (this.bgmLoadingMap[key]) return;
+        this.bgmLoadingMap[key] = true;
+        resources.load(this.bgmResourcePath(key), AudioClip, (err, clip) => {
+            this.bgmLoadingMap[key] = false;
             if (err || !clip) {
-                this.bgmLoadFailed = true;
-                if (this.enabled && this.bgmEnabled) this.startBgmLoop();
+                this.bgmLoadFailedMap[key] = true;
+                if (key === this.currentBgmKey && this.enabled && this.bgmEnabled) this.startBgmLoop();
                 return;
             }
-            this.bgmClip = clip;
+            this.bgmClips[key] = clip;
+            if (key !== this.currentBgmKey) return;
             this.stopBgmLoop();
             if (!this.enabled || !this.bgmEnabled) return;
             const src = this.ensureBgmSource();
             if (src) {
+                src.stop();
                 src.clip = clip;
                 src.loop = true;
                 src.volume = 0.42;

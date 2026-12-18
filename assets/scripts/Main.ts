@@ -107,6 +107,8 @@ export class Main extends Component {
     private bannerSubLbl!: Label;
     private bannerTimer = 0;
     private bannerQueue: Array<{ title: string; sub: string }> = [];
+    private loadingOverlay: Node | null = null;
+    private isLoadingOverlayActive = false;
 
     private liveTickAcc = 0;
 
@@ -126,13 +128,9 @@ export class Main extends Component {
             this.fxLayer.root.getComponent(UITransform)?.setContentSize(m.visibleW, m.visibleH);
             this.storyDialog.root.getComponent(UITransform)?.setContentSize(m.visibleW, m.visibleH);
         });
+        this.showLoadingOverlay();
         this.refreshAll();
         this.valleyBg.setWeather(GameState.S.weather);
-        if (!GameState.S.seenWelcome) {
-            this.showWelcomeModal();
-        } else {
-            GameState.triggerPrologueIfNeeded();
-        }
     }
 
     onDestroy(): void {
@@ -247,7 +245,8 @@ export class Main extends Component {
 
         // 3. Full-Width Horizontal Braided Rope + Hanging Map Tabs (03_linggu_town_layer_1.png style)
         const mapSignRoot = makeNode('MapSignboards', 720, 96, root);
-        mapSignRoot.setPosition(0, hudY - 82, 0);
+        // Unified rope position aligned to user red-box guide
+        mapSignRoot.setPosition(0, hudY - 138, 0);
         this.mapSignRoot = mapSignRoot;
 
         const rope = makeNode('RopeStrip', 720, 19, mapSignRoot);
@@ -354,14 +353,14 @@ export class Main extends Component {
         // 6. FX Layer (Particles, Flying Coins, Speech Bubbles)
         this.fxLayer = new FXLayer(root, visW, visH);
 
-        // 7. Banner & Toast Layer
-        this.bannerNode = makeNode('Banner', 600, 78, root);
-        this.bannerNode.setPosition(0, topY - 122, 0);
-        applyPanelSprite(this.bannerNode, UIArt.PANEL_WOOD, true);
-        this.bannerTitleLbl = makeLabel(this.bannerNode, '', 18, UITheme.COL_WOOD_DARK, 540, 26, HorizontalTextAlignment.CENTER);
+        // 7. Banner & Toast Layer (aligned cleanly in the sky band between TopHUD and rope tabs)
+        this.bannerNode = makeNode('Banner', 636, 72, root);
+        this.bannerNode.setPosition(0, topY - 124, 0);
+        drawBox(this.bannerNode, 636, 72, '#FAF1DFEE', '#6E4728', 16, 2.5, 2);
+        this.bannerTitleLbl = makeLabel(this.bannerNode, '', 21, UITheme.COL_WOOD_DARK, 588, 28, HorizontalTextAlignment.CENTER);
         this.bannerTitleLbl.node.setPosition(0, 14, 0);
-        this.bannerSubLbl = makeLabel(this.bannerNode, '', 13, UITheme.COL_INKS, 540, 24, HorizontalTextAlignment.CENTER);
-        this.bannerSubLbl.node.setPosition(0, -14, 0);
+        this.bannerSubLbl = makeLabel(this.bannerNode, '', 16, '#6E4C2D', 588, 24, HorizontalTextAlignment.CENTER);
+        this.bannerSubLbl.node.setPosition(0, -15, 0);
         this.bannerNode.active = false;
 
         this.toastLayer = makeNode('ToastLayer', 580, 220, root);
@@ -478,7 +477,7 @@ export class Main extends Component {
         this.chengnanStage = makeNode('ChengnanStage', w, h, parent);
 
         // Positioned safely below top HUD & hanging signboards on all viewports
-        const topPad = Math.min(140, Math.max(64, Math.floor(h * 0.14)));
+        const topPad = Math.min(196, Math.max(140, Math.floor(h * 0.21)));
         const hdrPill = makeNode('ChengnanHdr', 490, 34, this.chengnanStage);
         hdrPill.setPosition(64, h / 2 - topPad + 16, 0);
         applyPanelSprite(hdrPill, UIArt.HUD_CAPSULE, true);
@@ -601,10 +600,12 @@ export class Main extends Component {
         this.townStageUI.root.active = reg === 'town';
         this.chengnanStage.active = reg === 'chengnan';
         if (this.mapSignRoot) {
-            // In 灵谷镇, lower the braided rope tabs to showcase the sunset stone bridge & blossoms above the wood board
-            this.mapSignRoot.setPosition(0, reg === 'town' ? this.hudY - 315 : this.hudY - 82, 0);
+            this.mapSignRoot.setPosition(0, this.hudY - 138, 0);
         }
         this.valleyBg.setRegionAndWeather(reg, GameState.S.weather);
+        if (!this.isLoadingOverlayActive) {
+            AudioManager.setRegion(reg);
+        }
 
         if (reg === 'dryland') {
             this.refreshBlockBar();
@@ -1003,6 +1004,66 @@ export class Main extends Component {
             makeLabel(sv.content, '仓库里还没有可赠送的灵草或丹炉成品哦～', 14, UITheme.COL_INKS, 480, 48, HorizontalTextAlignment.CENTER);
         }
         makeButton(card, 170, 44, '先不送了', 'ghost', 14, () => this.closeModal()).node.setPosition(0, -186, 0);
+    }
+
+    private showLoadingOverlay(): void {
+        const m = AdaptManager.metrics;
+        const ov = makeNode('LoadingOverlay', m.visibleW, m.visibleH, this.node);
+        addBlocker(ov);
+        drawBox(ov, m.visibleW, m.visibleH, '#3E2715EE', '#00000000', 0, 0);
+        const op = ov.addComponent(UIOpacity);
+        op.opacity = 255;
+        this.loadingOverlay = ov;
+        this.isLoadingOverlayActive = true;
+        AudioManager.playLoadingBgm();
+
+        const card = makeNode('LoadCard', 460, 210, ov);
+        drawBox(card, 460, 210, '#FAF1DF', '#6E4728', 22, 3, 2);
+        makeLabel(card, '山海喵谷', 30, UITheme.COL_WOOD_DARK, 400, 44, HorizontalTextAlignment.CENTER).node.setPosition(0, 50, 0);
+        const statusLbl = makeLabel(card, '加载中...', 18, '#6E4C2D', 380, 28, HorizontalTextAlignment.CENTER);
+        statusLbl.node.setPosition(0, 0, 0);
+        const bar = makeProgressBar(card, 320, 16, '#E8B348', '#DFCFB4');
+        bar.root.setPosition(0, -40, 0);
+        bar.setProgress(0.15);
+        makeLabel(card, '轻点屏幕跳过', 13, '#9B7B58', 240, 22, HorizontalTextAlignment.CENTER).node.setPosition(0, -76, 0);
+
+        let dismissed = false;
+        const finish = () => {
+            if (dismissed) return;
+            dismissed = true;
+            this.isLoadingOverlayActive = false;
+            AudioManager.setRegion(GameState.S.active_region);
+            tween(op)
+                .to(0.32, { opacity: 0 })
+                .call(() => {
+                    if (ov.isValid) ov.destroy();
+                    if (this.loadingOverlay === ov) this.loadingOverlay = null;
+                    if (!GameState.S.seenWelcome) {
+                        this.showWelcomeModal();
+                    } else {
+                        GameState.triggerPrologueIfNeeded();
+                    }
+                })
+                .start();
+        };
+
+        const progObj = { p: 0.15 };
+        tween(progObj)
+            .to(1.5, { p: 1 }, {
+                onUpdate: () => {
+                    bar.setProgress(progObj.p);
+                    const dots = '.'.repeat(1 + (Math.floor(progObj.p * 8) % 3));
+                    statusLbl.string = `加载中${dots}`;
+                },
+            })
+            .delay(0.2)
+            .call(finish)
+            .start();
+
+        ov.on(Node.EventType.TOUCH_END, () => {
+            AudioManager.playClick();
+            finish();
+        });
     }
 
     private showWinModal(): void {
