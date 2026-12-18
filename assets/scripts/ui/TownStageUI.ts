@@ -146,28 +146,8 @@ export class TownStageUI {
         // 3. 【灵谷镇商铺】 unified wooden+parchment container holding ALL 7 shops cleanly inside one frame!
         this.buildAllShopsUnifiedFrame(cw);
 
-        // 4. 灵谷镇街坊
-        this.addSectionLabel('灵谷镇街坊');
-        const npcs: Array<[string, string, string]> = [
-            ['npc_a', 'A大夫', '百草堂'],
-            ['npc_b', 'B掌柜', '丹香阁'],
-            ['npc_c', 'C掌柜', '灵兽坊'],
-            ['npc_d', 'D掌柜', '山海杂货铺'],
-            ['npc_e', 'E掌柜', '镇子旅社'],
-            ['npc_f', 'F小二', '水月茶肆'],
-        ];
-        for (const [key, name, place] of npcs) {
-            const card = makeNode('NpcCard', cw - 16, 56, this.content);
-            drawBox(card, cw - 16, 56, '#FAF1DFF5', '#B99262', 14, 1.8);
-            const l = makeLabel(card, `${name} · ${place}`, 16, UITheme.COL_WOOD_DARK, cw - 170, 28, HorizontalTextAlignment.LEFT);
-            l.getComponent(UITransform)!.setContentSize(cw - 170, 28);
-            l.node.setPosition(-54, 0, 0);
-            const b = this.makeTownBtn(card, 102, 34, '聊两句', 'wood', 13, () => {
-                AudioManager.playClick();
-                GameState.talkToTownNpc(key);
-            });
-            b.setPosition((cw - 16) / 2 - 66, 0, 0);
-        }
+        // 4. 【灵谷镇街坊】 unified wooden+parchment frame matching SoilFrame, PartnerFrame & ShopGroupFrame
+        this.buildNpcUnifiedFrame(cw);
 
         this.content.getComponent(Layout)?.updateLayout();
         this.sv.scrollToOffset(prevOff, 0, false);
@@ -552,6 +532,73 @@ export class TownStageUI {
                 }
             }
             curTopY -= cardH + gap;
+        }
+    }
+
+    private buildNpcUnifiedFrame(cw: number): void {
+        const npcs: Array<[string, string, string]> = [
+            ['npc_a', 'A大夫', '百草堂'],
+            ['npc_b', 'B掌柜', '丹香阁'],
+            ['npc_c', 'C掌柜', '灵兽坊'],
+            ['npc_d', 'D掌柜', '山海杂货铺'],
+            ['npc_e', 'E掌柜', '镇子旅社'],
+            ['npc_f', 'F小二', '水月茶肆'],
+        ];
+        const innerW = cw - 92;
+        const padTop = 68;
+        const padBot = 46;
+        const rowH = 54;
+        const gap = 10;
+        const listTotalH = npcs.length * rowH + Math.max(0, npcs.length - 1) * gap;
+        const frameH = padTop + listTotalH + padBot;
+
+        // Reuse 9-sliced hand-drawn wooden+parchment frame matching ShopGroupFrame
+        const frame = makeNode('NpcGroupFrame', cw, frameH, this.content);
+        const frameSp = applyPanelSprite(frame, UIArt.TOWN_FRAME_SHOP, true);
+        frameSp.trim = false;
+
+        // Overlay carved plaque title covering baked-in "【灵谷镇商铺】" header cleanly
+        const plaqueW = 248;
+        const plaqueH = 44;
+        const plaque = makeNode('NpcTitlePlaque', plaqueW, plaqueH, frame);
+        plaque.setPosition(0, frameH / 2 - 26, 0);
+        drawBox(plaque, plaqueW, plaqueH, '#7A5230', '#4A2B12', 18, 2.2, 1);
+        const innerRim = makeNode('InnerRim', plaqueW - 10, plaqueH - 10, plaque);
+        drawBox(innerRim, plaqueW - 10, plaqueH - 10, '#8A5F39', '#B98D5A', 14, 1.0, 0);
+        const pLbl = makeLabel(
+            plaque,
+            '【灵谷镇街坊】',
+            18,
+            '#FFF6DE',
+            plaqueW - 20,
+            plaqueH - 6,
+            HorizontalTextAlignment.CENTER,
+            false,
+            '#3E200B',
+            1.6
+        );
+        pLbl.overflow = Label.Overflow.NONE;
+        pLbl.node.setPosition(0, 1, 0);
+
+        let curTopY = frameH / 2 - padTop;
+        for (const [key, name, place] of npcs) {
+            const cy = curTopY - rowH / 2;
+            const card = makeNode(`NpcItem_${key}`, innerW, rowH, frame);
+            card.setPosition(0, cy, 0);
+            drawBox(card, innerW, rowH, '#FDF7EA', '#D2B892', 12, 1.4);
+
+            const lW = innerW - 140;
+            const l = makeLabel(card, `${name} · ${place}`, 16, UITheme.COL_WOOD_DARK, lW, 28, HorizontalTextAlignment.LEFT);
+            l.getComponent(UITransform)!.setContentSize(lW, 28);
+            l.node.setPosition(-innerW / 2 + 20 + lW / 2, 0, 0);
+
+            const b = this.makeTownBtn(card, 94, 34, '聊两句', 'wood', 13, () => {
+                AudioManager.playClick();
+                GameState.talkToTownNpc(key);
+            });
+            b.setPosition(innerW / 2 - 60, 0, 0);
+
+            curTopY -= rowH + gap;
         }
     }
 
