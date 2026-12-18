@@ -18,6 +18,9 @@ class AdaptManagerImpl {
     };
 
     refresh(): SafeMetrics {
+        if (typeof view.enableRetina === 'function') {
+            view.enableRetina(true);
+        }
         const frame = screen.windowSize;
         if (!sys.isMobile && sys.platform !== sys.Platform.WECHAT_GAME && frame.width > frame.height) {
             view.setDesignResolutionSize(720, 1280, ResolutionPolicy.SHOW_ALL);
