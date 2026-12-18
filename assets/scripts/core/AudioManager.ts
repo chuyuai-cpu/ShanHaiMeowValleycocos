@@ -12,8 +12,8 @@ class AudioManagerImpl {
     private noiseBuffer: AudioBuffer | null = null;
     private bgmTimer: ReturnType<typeof setInterval> | null = null;
     private bgmStep = 0;
-    private bgmSource: AudioSource | null = null;
-    private bgmNode: Node | null = null;
+    private bgmSources: Record<string, AudioSource> = {};
+    private bgmNodes: Record<string, Node> = {};
     private bgmClips: Record<string, AudioClip> = {};
     private bgmLoadingMap: Record<string, boolean> = {};
     private bgmLoadFailedMap: Record<string, boolean> = {};
@@ -25,8 +25,23 @@ class AudioManagerImpl {
         return key === 'town' ? 'audio/bgm_town' : 'audio/bgm_pastoral';
     }
 
+    private pauseAllBgm(): void {
+        Object.values(this.bgmSources).forEach((s) => {
+            if (s && s.isValid && s.playing) s.pause();
+        });
+    }
+
+    private stopOtherBgm(activeKey: string): void {
+        Object.entries(this.bgmSources).forEach(([k, s]) => {
+            if (k !== activeKey && s && s.isValid && s.playing) {
+                s.stop();
+            }
+        });
+    }
+
     playLoadingBgm(): void {
         this.currentBgmKey = 'loading';
+        this.stopOtherBgm('loading');
         if (this.enabled && this.bgmEnabled) {
             this.startBgm();
         }
@@ -39,6 +54,7 @@ class AudioManagerImpl {
             return;
         }
         this.currentBgmKey = nextKey;
+        this.stopOtherBgm(nextKey);
         if (this.enabled && this.bgmEnabled) {
             this.startBgm();
         }
@@ -61,7 +77,7 @@ class AudioManagerImpl {
         game.on(Game.EVENT_SHOW, wake, this);
         game.on(Game.EVENT_HIDE, () => {
             this.stopBgmLoop();
-            this.bgmSource?.pause();
+            this.pauseAllBgm();
             this.ctx?.suspend().catch(() => {});
         }, this);
     }
@@ -104,14 +120,14 @@ class AudioManagerImpl {
 
     destroy(): void {
         this.stopBgmLoop();
-        if (this.bgmSource) {
-            this.bgmSource.stop();
-            this.bgmSource = null;
-        }
-        if (this.bgmNode && this.bgmNode.isValid) {
-            this.bgmNode.destroy();
-            this.bgmNode = null;
-        }
+        Object.values(this.bgmSources).forEach((s) => {
+            if (s && s.isValid) s.stop();
+        });
+        this.bgmSources = {};
+        Object.values(this.bgmNodes).forEach((n) => {
+            if (n && n.isValid) n.destroy();
+        });
+        this.bgmNodes = {};
         input.off(Input.EventType.TOUCH_START);
         if (this.ctx) {
             this.ctx.close().catch(() => {});
@@ -125,7 +141,7 @@ class AudioManagerImpl {
         this.enabled = v;
         if (!v) {
             this.stopBgmLoop();
-            this.bgmSource?.pause();
+            this.pauseAllBgm();
         } else if (this.bgmEnabled) {
             this.startBgm();
         }
@@ -135,26 +151,27 @@ class AudioManagerImpl {
         this.bgmEnabled = v;
         if (!v) {
             this.stopBgmLoop();
-            this.bgmSource?.pause();
+            this.pauseAllBgm();
         } else if (this.enabled) {
             this.ensureCtx();
             this.startBgm();
         }
     }
 
-    private ensureBgmSource(): AudioSource | null {
-        if (this.bgmSource && this.bgmSource.isValid) return this.bgmSource;
+    private ensureBgmSource(key: string): AudioSource | null {
+        const existing = this.bgmSources[key];
+        if (existing && existing.isValid) return existing;
         const scene = director.getScene();
         if (!scene) return null;
-        const node = new Node('BgmPlayer');
+        const node = new Node(`BgmPlayer_${key}`);
         scene.addChild(node);
         director.addPersistRootNode(node);
         const src = node.addComponent(AudioSource);
         src.loop = true;
         src.volume = 0.42;
         src.playOnAwake = false;
-        this.bgmNode = node;
-        this.bgmSource = src;
+        this.bgmNodes[key] = node;
+        this.bgmSources[key] = src;
         return src;
     }
 
@@ -164,10 +181,10 @@ class AudioManagerImpl {
         const cached = this.bgmClips[key];
         if (cached && cached.isValid) {
             this.stopBgmLoop();
-            const src = this.ensureBgmSource();
+            this.stopOtherBgm(key);
+            const src = this.ensureBgmSource(key);
             if (src) {
                 if (src.clip !== cached) {
-                    src.stop();
                     src.clip = cached;
                 }
                 src.loop = true;
@@ -192,10 +209,10 @@ class AudioManagerImpl {
             this.bgmClips[key] = clip;
             if (key !== this.currentBgmKey) return;
             this.stopBgmLoop();
+            this.stopOtherBgm(key);
             if (!this.enabled || !this.bgmEnabled) return;
-            const src = this.ensureBgmSource();
+            const src = this.ensureBgmSource(key);
             if (src) {
-                src.stop();
                 src.clip = clip;
                 src.loop = true;
                 src.volume = 0.42;
