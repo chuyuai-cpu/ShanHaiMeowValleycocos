@@ -4,15 +4,28 @@ import { drawBox, hexColor, makeLabel, makeNode, UITheme } from './UIHelper';
 export class FXLayer {
     readonly root: Node;
     private bubbleLayer: Node;
+    private w: number;
+    private h: number;
+    private live = 0;
 
     constructor(parent: Node, w: number, h: number) {
+        this.w = w;
+        this.h = h;
         this.root = makeNode('FXLayer', w, h, parent);
         this.bubbleLayer = makeNode('SpeechBubbles', w, h, this.root);
     }
 
+    resize(w: number, h: number): void {
+        this.w = w;
+        this.h = h;
+    }
+
     spawnBurst(worldPos: Vec3, colorHex: string, count = 8): void {
-        const nCount = Math.max(3, Math.min(16, count));
+        const avail = Math.max(0, 64 - this.live);
+        const nCount = Math.min(avail, Math.max(3, Math.min(16, count)));
+        if (nCount <= 0) return;
         for (let i = 0; i < nCount; i++) {
+            this.live++;
             const p = makeNode('Petal', 10, 10, this.root);
             p.setWorldPosition(worldPos);
             const g = p.addComponent(Graphics);
@@ -33,14 +46,20 @@ export class FXLayer {
             tween(op)
                 .delay(0.15)
                 .to(0.32, { opacity: 0 })
-                .call(() => { if (p.isValid) p.destroy(); })
+                .call(() => {
+                    this.live = Math.max(0, this.live - 1);
+                    if (p.isValid) p.destroy();
+                })
                 .start();
         }
     }
 
     spawnFlyCoins(fromWorldPos: Vec3, toWorldPos: Vec3, count = 4): void {
-        const nCount = Math.max(1, Math.min(8, count));
+        const avail = Math.max(0, 64 - this.live);
+        const nCount = Math.min(avail, Math.max(1, Math.min(8, count)));
+        if (nCount <= 0) return;
         for (let i = 0; i < nCount; i++) {
+            this.live++;
             const coin = makeNode('FlyCoin', 16, 16, this.root);
             const offset = new Vec3((Math.random() - 0.5) * 28, (Math.random() - 0.5) * 16, 0);
             coin.setWorldPosition(fromWorldPos.clone().add(offset));
@@ -62,18 +81,24 @@ export class FXLayer {
             tween(op)
                 .delay(delay + 0.35)
                 .to(0.15, { opacity: 0 })
-                .call(() => { if (coin.isValid) coin.destroy(); })
+                .call(() => {
+                    this.live = Math.max(0, this.live - 1);
+                    if (coin.isValid) coin.destroy();
+                })
                 .start();
         }
     }
 
     spawnConfetti(count = 24): void {
         const palette = ['#F5A962', '#8CD97A', '#73C2E6', '#F28CA8', '#FFE066'];
-        const nCount = Math.max(8, Math.min(36, count));
+        const avail = Math.max(0, 64 - this.live);
+        const nCount = Math.min(avail, Math.max(8, Math.min(36, count)));
+        if (nCount <= 0) return;
         for (let i = 0; i < nCount; i++) {
+            this.live++;
             const cf = makeNode('Confetti', 8, 12, this.root);
-            const startX = (Math.random() - 0.5) * 520;
-            const startY = 340 + Math.random() * 140;
+            const startX = (Math.random() - 0.5) * Math.max(200, this.w - 160);
+            const startY = this.h * 0.25 + Math.random() * this.h * 0.12;
             cf.setPosition(startX, startY, 0);
             const g = cf.addComponent(Graphics);
             g.fillColor = hexColor(palette[i % palette.length], 235);
@@ -90,7 +115,10 @@ export class FXLayer {
             tween(op)
                 .delay(dur * 0.65)
                 .to(dur * 0.35, { opacity: 0 })
-                .call(() => { if (cf.isValid) cf.destroy(); })
+                .call(() => {
+                    this.live = Math.max(0, this.live - 1);
+                    if (cf.isValid) cf.destroy();
+                })
                 .start();
         }
     }
@@ -107,7 +135,8 @@ export class FXLayer {
         const bNode = makeNode('Bubble', bw, bh, this.bubbleLayer);
         bNode.setWorldPosition(worldPos.clone().add(new Vec3(0, 46, 0)));
         const pos = bNode.position;
-        const clampedX = Math.max(-340 + bw / 2, Math.min(340 - bw / 2, pos.x));
+        const halfW = this.w / 2 - 20;
+        const clampedX = Math.max(-halfW + bw / 2, Math.min(halfW - bw / 2, pos.x));
         bNode.setPosition(clampedX, pos.y, 0);
 
         drawBox(bNode, bw, bh, '#FFFDF8F2', UITheme.COL_WOOD, 14, 2, 2);

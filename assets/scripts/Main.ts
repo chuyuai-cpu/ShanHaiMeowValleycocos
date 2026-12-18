@@ -12,10 +12,12 @@ import {
     Layers,
     Node,
     Sprite,
+    Tween,
     tween,
     UIOpacity,
     UITransform,
     Vec3,
+    view,
 } from 'cc';
 import { AdaptManager } from './core/AdaptManager';
 import { AudioManager } from './core/AudioManager';
@@ -87,16 +89,25 @@ export class Main extends Component {
     private bannerTitleLbl!: Label;
     private bannerSubLbl!: Label;
     private bannerTimer = 0;
+    private bannerQueue: Array<{ title: string; sub: string }> = [];
 
     private liveTickAcc = 0;
 
     onLoad(): void {
         this.node.layer = Layers.Enum.UI_2D;
         AdaptManager.refresh();
-        GameState.init();
         this.buildUI();
         this.connectSignals();
+        GameState.init();
         input.on(Input.EventType.KEY_DOWN, this.onKeyDown, this);
+        view.setResizeCallback(() => {
+            const m = AdaptManager.refresh();
+            this.valleyBg.resize(m.visibleW, m.visibleH);
+            this.fxLayer.resize(m.visibleW, m.visibleH);
+            this.modalLayer.getComponent(UITransform)?.setContentSize(m.visibleW, m.visibleH);
+            this.fxLayer.root.getComponent(UITransform)?.setContentSize(m.visibleW, m.visibleH);
+            this.storyDialog.root.getComponent(UITransform)?.setContentSize(m.visibleW, m.visibleH);
+        });
         this.refreshAll();
         this.valleyBg.setWeather(GameState.S.weather);
         if (!GameState.S.seenWelcome) {
@@ -108,6 +119,10 @@ export class Main extends Component {
 
     onDestroy(): void {
         input.off(Input.EventType.KEY_DOWN, this.onKeyDown, this);
+        view.setResizeCallback(null);
+        Tween.stopAllByTarget(this.modalCard);
+        Tween.stopAllByTarget(this.bannerNode);
+        AudioManager.destroy();
         GameState.clearAllListeners();
     }
 
@@ -119,7 +134,16 @@ export class Main extends Component {
 
         if (this.bannerTimer > 0) {
             this.bannerTimer -= dt;
-            if (this.bannerTimer <= 0) this.bannerNode.active = false;
+            if (this.bannerTimer <= 0) {
+                const next = this.bannerQueue.shift();
+                if (next) {
+                    this.bannerTitleLbl.string = next.title;
+                    this.bannerSubLbl.string = next.sub;
+                    this.bannerTimer = 3.6;
+                } else {
+                    this.bannerNode.active = false;
+                }
+            }
         }
 
         this.liveTickAcc += dt;
@@ -145,7 +169,8 @@ export class Main extends Component {
         const m = AdaptManager.metrics;
         const visW = m.visibleW;
         const visH = m.visibleH;
-        const topY = visH / 2 - m.topInset;
+        const capOffset = m.capsuleLeftOffset > 0 ? 52 : 0;
+        const topY = visH / 2 - m.topInset - capOffset;
         const botY = -visH / 2 + m.bottomInset;
 
         // Illustrated Weather-Reactive Valley Background
@@ -287,9 +312,9 @@ export class Main extends Component {
         this.bannerSubLbl.node.setPosition(0, -15, 0);
         this.bannerNode.active = false;
 
-        // Toast Layer
+        // Toast Layer (positioned cleanly below Banner)
         this.toastLayer = makeNode('ToastLayer', 620, 240, root);
-        this.toastLayer.setPosition(0, topY - 150, 0);
+        this.toastLayer.setPosition(0, topY - 242, 0);
 
         // Modal Layer
         this.modalLayer = makeNode('ModalLayer', visW, visH, root);
@@ -396,7 +421,7 @@ export class Main extends Component {
         } else if (hint.startsWith('beast:')) {
             const bid = hint.slice(6);
             const node = this.strollerNodes.get(bid);
-            if (node && node.isValid) return node.worldPosition.clone();
+            if (node && node.isValid && node.activeInHierarchy) return node.worldPosition.clone();
         } else if (hint === 'gold') {
             return this.goldPillNode.worldPosition.clone();
         }
@@ -535,6 +560,7 @@ export class Main extends Component {
 
     private refreshChengnanBeasts(): void {
         destroyChildren(this.chengnanBeastRow);
+        this.strollerNodes.clear();
         const beasts = GameState.getOwnedBeasts().filter((b) => b.habitat === 'paddy');
         for (const b of beasts) {
             const card = makeButton(this.chengnanBeastRow, 140, 40, `${b.n} · 轻戳`, 'water', 13, () => GameState.petBeast(b.id));
@@ -556,7 +582,7 @@ export class Main extends Component {
         this.harvestAllBtn.node.active = true;
 
         const crops = GameData.getCropsByTerrain(reg === 'chengnan' ? 'water' : 'dryland');
-        const selKey = reg === 'chengnan' ? 'sel_water' : 'sel';
+        const selKey: 'sel' | 'sel_water' = reg === 'chengnan' ? 'sel_water' : 'sel';
         const curSel = GameState.S[selKey];
         const pillW = reg === 'chengnan' ? 162 : 108;
 
@@ -594,12 +620,20 @@ export class Main extends Component {
     }
 
     private toggleBgm(): void {
-        AudioManager.setBgmEnabled(!AudioManager.bgmEnabled);
+        const next = !AudioManager.bgmEnabled;
+        AudioManager.setBgmEnabled(next);
+        GameState.S.settings.bgm = next;
+        GameState.saveSoon();
         this.refreshTopLive();
     }
 
     private onKeyDown(ev: EventKeyboard): void {
-        if (this.storyDialog.visible) return;
+        if (this.storyDialog.visible) {
+            if (ev.keyCode === KeyCode.SPACE || ev.keyCode === KeyCode.ENTER || ev.keyCode === KeyCode.ESCAPE) {
+                this.storyDialog.advance();
+            }
+            return;
+        }
         if (ev.keyCode === KeyCode.ESCAPE) {
             if (this.modalLayer.active && this.modalDismissible) {
                 this.closeModal();
@@ -610,7 +644,7 @@ export class Main extends Component {
                 return;
             }
         }
-        if (this.modalLayer.active) return;
+        if (this.modalLayer.active || this.panelCtrl.isOpen) return;
 
         if (ev.keyCode === KeyCode.ARROW_LEFT) {
             AudioManager.playClick();
@@ -632,7 +666,7 @@ export class Main extends Component {
                 const crops = GameData.getCropsByTerrain(reg === 'chengnan' ? 'water' : 'dryland');
                 const idx = ev.keyCode - KeyCode.DIGIT_1;
                 if (idx < crops.length && GameState.S.level >= crops[idx].unlock) {
-                    const selKey = reg === 'chengnan' ? 'sel_water' : 'sel';
+                    const selKey: 'sel' | 'sel_water' = reg === 'chengnan' ? 'sel_water' : 'sel';
                     GameState.S[selKey] = crops[idx].id;
                     AudioManager.playClick();
                     this.refreshHotbar();
@@ -659,10 +693,14 @@ export class Main extends Component {
     }
 
     private showBanner(title: string, sub: string): void {
+        if (this.bannerNode.active && this.bannerTimer > 0) {
+            this.bannerQueue.push({ title, sub });
+            return;
+        }
         this.bannerTitleLbl.string = title;
         this.bannerSubLbl.string = sub;
         this.bannerNode.active = true;
-        this.bannerTimer = 4.2;
+        this.bannerTimer = 4.0;
     }
 
     private showFloater(hint: string, text: string, kind: string): void {
@@ -678,6 +716,7 @@ export class Main extends Component {
 
     private openModal(w: number, h: number, dismissible = true): Node {
         this.modalDismissible = dismissible;
+        Tween.stopAllByTarget(this.modalCard);
         destroyChildren(this.modalCard);
         this.modalCard.getComponent(UITransform)!.setContentSize(w, h);
         drawBox(this.modalCard, w, h, UITheme.COL_PANEL, UITheme.COL_WOOD, 20, 3, 4);

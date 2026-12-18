@@ -1,4 +1,4 @@
-import { HorizontalTextAlignment, Node } from 'cc';
+import { HorizontalTextAlignment, Layout, Node, ScrollView } from 'cc';
 import { AudioManager } from '../core/AudioManager';
 import { GameState, HeroineState } from '../core/GameState';
 import { GameData } from '../data/GameData';
@@ -6,18 +6,21 @@ import { destroyChildren, drawBox, makeButton, makeLabel, makeNode, makeScrollVi
 
 export class TownStageUI {
     readonly root: Node;
+    private sv: ScrollView;
     private content: Node;
     private width: number;
 
     constructor(parent: Node, w: number, h: number) {
         this.width = w;
         this.root = makeNode('TownStage', w, h, parent);
-        const sv = makeScrollView(this.root, w, h, 10, 10);
-        this.content = sv.content;
+        const svRes = makeScrollView(this.root, w, h, 10, 10);
+        this.sv = svRes.scroll;
+        this.content = svRes.content;
     }
 
     rebuild(): void {
         if (!GameState.S) return;
+        const prevOff = this.sv.getScrollOffset();
         destroyChildren(this.content);
         const cw = this.width - 24;
 
@@ -53,6 +56,8 @@ export class TownStageUI {
         for (const sh of GameData.TOWN_SHOPS) {
             this.buildShopCard(cw, sh);
         }
+        this.content.getComponent(Layout)?.updateLayout();
+        this.sv.scrollToOffset(prevOff, 0, false);
     }
 
     private addSectionLabel(txt: string): void {

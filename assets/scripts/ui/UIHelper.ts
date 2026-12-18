@@ -42,6 +42,7 @@ export const UITheme = {
 };
 
 const spriteCache = new Map<string, SpriteFrame>();
+const latestSpriteReq = new WeakMap<Sprite, string>();
 
 export function hexColor(hex: string, alpha = 255): Color {
     const clean = hex.replace('#', '');
@@ -55,6 +56,7 @@ export function hexColor(hex: string, alpha = 255): Color {
 export function loadSprite(sprite: Sprite, resPath: string): void {
     sprite.sizeMode = Sprite.SizeMode.CUSTOM;
     const fullPath = `${resPath}/spriteFrame`;
+    latestSpriteReq.set(sprite, fullPath);
     const cached = spriteCache.get(fullPath);
     if (cached && cached.isValid) {
         sprite.spriteFrame = cached;
@@ -63,7 +65,7 @@ export function loadSprite(sprite: Sprite, resPath: string): void {
     resources.load(fullPath, SpriteFrame, (err, sf) => {
         if (err || !sf) return;
         spriteCache.set(fullPath, sf);
-        if (sprite && sprite.isValid) {
+        if (sprite && sprite.isValid && latestSpriteReq.get(sprite) === fullPath) {
             sprite.sizeMode = Sprite.SizeMode.CUSTOM;
             sprite.spriteFrame = sf;
         }

@@ -20,6 +20,7 @@ export class StoryDialogUI {
     private postLines: StoryLine[] = [];
     private choiceShown = false;
     private completeTag = '';
+    private pending: Array<{ script: StoryScript; tag: string }> = [];
     private onFinished: (tag: string) => void;
 
     constructor(parent: Node, visW: number, visH: number, onFinished: (tag: string) => void) {
@@ -73,6 +74,14 @@ export class StoryDialogUI {
     }
 
     startScript(script: StoryScript, completeTag = ''): void {
+        if (this.root.active) {
+            this.pending.push({ script, tag: completeTag });
+            return;
+        }
+        this._beginScript(script, completeTag);
+    }
+
+    private _beginScript(script: StoryScript, completeTag = ''): void {
         this.completeTag = completeTag;
         this.titleLbl.string = script.title || '山海小记';
         this.locLbl.string = script.location ? `· ${script.location}` : '';
@@ -100,6 +109,10 @@ export class StoryDialogUI {
             const tag = this.completeTag;
             this.completeTag = '';
             this.onFinished(tag);
+            if (!this.root.active && this.pending.length > 0) {
+                const next = this.pending.shift()!;
+                this._beginScript(next.script, next.tag);
+            }
             return;
         }
 

@@ -106,6 +106,7 @@ export interface SaveState {
     redeemed_codes: string[];
     settings: {
         sound: boolean;
+        bgm?: boolean;
         speed: number;
     };
 }
@@ -169,6 +170,7 @@ class GameStateImpl {
             this.S = this._freshState();
         }
         AudioManager.setEnabled(!!this.S.settings.sound);
+        AudioManager.setBgmEnabled(this.S.settings.bgm !== false);
     }
 
     private _emitStateChanged(): void {
@@ -335,7 +337,7 @@ class GameStateImpl {
                 byPath: { raw: 0, good: 0, beast: 0, town: 0, dig: 0, quest: 0 },
             },
             redeemed_codes: [],
-            settings: { sound: true, speed: 1 },
+            settings: { sound: true, bgm: true, speed: 1 },
         };
         this._rollMods(s);
         return s;
@@ -400,7 +402,7 @@ class GameStateImpl {
         dst.terrain = terrain;
         const cid = String(dp.crop || '');
         const cdef = GameData.getCrop(cid);
-        if (!cdef || (terrain === 'water' && cdef.terrain !== 'water')) {
+        if (!cdef || cdef.terrain !== terrain) {
             dst.crop = '';
             dst.t = 0;
             dst.need = 0;
@@ -412,7 +414,7 @@ class GameStateImpl {
         }
         dst.crop = cid;
         const defNeed = Math.max(1, cdef.grow);
-        const needV = Math.max(1, GameStateImpl._safeFloat(dp.need, defNeed));
+        const needV = Math.min(24 * 3600, Math.max(1, GameStateImpl._safeFloat(dp.need, defNeed)));
         const tV = Math.max(0, Math.min(needV, GameStateImpl._safeFloat(dp.t, 0)));
         dst.need = needV;
         dst.t = tV;
@@ -470,7 +472,7 @@ class GameStateImpl {
         base.dayT = Math.max(0, Math.min(GameData.DAY_LEN, GameStateImpl._safeFloat(d.dayT, base.dayT)));
         const wv = String(d.weather || 'sunny');
         base.weather = GameData.WEATHER_DEFS[wv] ? wv : 'sunny';
-        base.penSlots = Math.max(2, Math.min(7, GameStateImpl._safeInt(d.penSlots, base.penSlots)));
+        base.penSlots = Math.max(2, Math.min(5, GameStateImpl._safeInt(d.penSlots, base.penSlots)));
         base.qi = Math.max(0, Math.min(GameData.QUESTS.length, GameStateImpl._safeInt(d.qi, base.qi)));
         base.won = GameStateImpl._safeBool(d.won, base.won);
         base.seenWelcome = GameStateImpl._safeBool(d.seenWelcome, base.seenWelcome);
@@ -662,8 +664,14 @@ class GameStateImpl {
         }
         if (d.settings && typeof d.settings === 'object') {
             base.settings.sound = GameStateImpl._safeBool(d.settings.sound, true);
+            base.settings.bgm = GameStateImpl._safeBool(d.settings.bgm, true);
             const spd = GameStateImpl._safeInt(d.settings.speed, 1);
             base.settings.speed = spd === 1 || spd === 2 || spd === 3 ? spd : 1;
+        }
+        if (d.newTab && typeof d.newTab === 'object') {
+            for (const t of GameData.TABS) {
+                if (t.id in d.newTab) base.newTab[t.id] = GameStateImpl._safeBool(d.newTab[t.id], false);
+            }
         }
         if (Array.isArray(d.redeemed_codes)) {
             const rc: string[] = [];
@@ -720,8 +728,9 @@ class GameStateImpl {
     tick(delta: number): void {
         if (!this.S) return;
         if (this._readySfxCd > 0) this._readySfxCd = Math.max(0, this._readySfxCd - delta);
-        const gdt = Math.min(delta, 0.1) * this.S.settings.speed;
-        this.S.stats.playtime += gdt;
+        const realDt = Math.min(delta, 0.1);
+        const gdt = realDt * this.S.settings.speed;
+        this.S.stats.playtime += realDt;
 
         const wdef = GameData.WEATHER_DEFS[this.S.weather] || GameData.WEATHER_DEFS.sunny;
         const baseDryMul = (this.ownBeast('ershu') ? 1.1 : 1.0) * wdef.growDryMul;
@@ -753,7 +762,7 @@ class GameStateImpl {
         if (this.isChengnanUnlocked()) {
             for (let i = 0; i < this.S.paddy_plots.length; i++) {
                 const pp = this.S.paddy_plots[i];
-                if (pp.crop !== '' && !pp.ready) {
+                if (pp.unlocked && pp.crop !== '' && !pp.ready) {
                     pp.t += gdt * waterGrowMul;
                     if (pp.t >= pp.need) {
                         pp.t = pp.need;
@@ -1207,10 +1216,13 @@ class GameStateImpl {
         }
         let cnt = 0;
         this._bulk = true;
-        for (let i = 0; i < GameData.PLOTS_PER_BLOCK; i++) {
-            if (this.fertilizePlot(i, true)) cnt++;
+        try {
+            for (let i = 0; i < GameData.PLOTS_PER_BLOCK; i++) {
+                if (this.fertilizePlot(i, true)) cnt++;
+            }
+        } finally {
+            this._bulk = false;
         }
-        this._bulk = false;
         if (cnt === 0) {
             this.emit('toast_requested', '没有可施肥的作物或灵肥不足', 'info');
         } else {
@@ -1905,13 +1917,16 @@ class GameStateImpl {
         }
         let cnt = 0;
         this._bulk = true;
-        for (let i = 0; i < GameData.PLOTS_PER_BLOCK; i++) {
-            if (this.S.plots[i].ready) {
-                this.harvest(i, true);
-                cnt++;
+        try {
+            for (let i = 0; i < GameData.PLOTS_PER_BLOCK; i++) {
+                if (this.S.plots[i].ready) {
+                    this.harvest(i, true);
+                    cnt++;
+                }
             }
+        } finally {
+            this._bulk = false;
         }
-        this._bulk = false;
         if (cnt === 0) this.emit('toast_requested', '还没有成熟的作物', 'info');
         else {
             this.checkTownShopUnlocks();
@@ -2009,9 +2024,11 @@ class GameStateImpl {
         this.S.crop_harvested[cid] = (this.S.crop_harvested[cid] || 0) + n;
         this.S.stats.harvests += 1;
         this.addXp(c.xp);
-        this.emit('floater_requested', 'paddy:' + i, `+${n} ${c.n}`, 'good');
-        this.emit('burst_requested', 'paddy:' + i, c.col, 6);
-        if (dbl) this.emit('floater_requested', 'paddy:' + i, '水灵祝福 · 双倍!', 'crit');
+        if (!this._bulk) {
+            this.emit('floater_requested', 'paddy:' + i, `+${n} ${c.n}`, 'good');
+            this.emit('burst_requested', 'paddy:' + i, c.col, 6);
+            if (dbl) this.emit('floater_requested', 'paddy:' + i, '水灵祝福 · 双倍!', 'crit');
+        }
         if (!silent) {
             AudioManager.playHarvest();
             if (dbl) this.emit('toast_requested', `水系灵兽祝福！收获双倍 ${c.n} ×${n}`, 'ok');
@@ -2039,10 +2056,13 @@ class GameStateImpl {
         }
         let cnt = 0;
         this._bulk = true;
-        for (let i = 0; i < GameData.PADDY_PLOT_COUNT; i++) {
-            if (this.S.paddy_plots[i].ready && this.harvestPaddy(i, true)) cnt++;
+        try {
+            for (let i = 0; i < GameData.PADDY_PLOT_COUNT; i++) {
+                if (this.S.paddy_plots[i].ready && this.harvestPaddy(i, true)) cnt++;
+            }
+        } finally {
+            this._bulk = false;
         }
-        this._bulk = false;
         if (cnt === 0) this.emit('toast_requested', '城南水田还没有成熟的水系灵草', 'info');
         else {
             this.checkTownShopUnlocks();

@@ -1,4 +1,4 @@
-import { Button, HorizontalTextAlignment, Label, Layout, Node, ScrollView, Sprite, tween, Vec3 } from 'cc';
+import { Button, HorizontalTextAlignment, Label, Layout, Node, ScrollView, Sprite, Tween, tween, Vec3 } from 'cc';
 import { AudioManager } from '../core/AudioManager';
 import { GameState } from '../core/GameState';
 import { GameData } from '../data/GameData';
@@ -95,6 +95,7 @@ export class PanelController {
     open(): void {
         this._open = true;
         this.drawerRoot.active = true;
+        Tween.stopAllByTarget(this.drawerCard);
         this.drawerCard.setScale(new Vec3(1, 0.94, 1));
         tween(this.drawerCard).to(0.14, { scale: new Vec3(1, 1, 1) }, { easing: 'quadOut' }).start();
         this.rebuild();
@@ -156,6 +157,7 @@ export class PanelController {
         else if (curTab === 'build') this.buildBuild();
         else if (curTab === 'quest') this.buildQuest();
 
+        this.scrollContent.getComponent(Layout)?.updateLayout();
         if (prevOffset) {
             this.scrollView.scrollToOffset(prevOffset, 0, false);
         } else {

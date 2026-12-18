@@ -28,6 +28,7 @@ export class PlotCard {
     private lastStage = '';
     private lastTime = '';
     private lastAfford = -1;
+    private lastCost = -1;
     private lastWatered = -1;
     private lastFert = -1;
     private lastPest = '';
@@ -160,6 +161,7 @@ export class PlotCard {
             this.lastStage = stage;
             this.lastTime = '';
             this.lastAfford = -1;
+            this.lastCost = -1;
             this.lastWatered = -1;
             this.lastFert = -1;
             this.lastPest = '__reset__';
@@ -200,8 +202,9 @@ export class PlotCard {
                 ? GameData.paddyPlotCost(GameState.paddyPlotsOwned())
                 : GameData.LAND_COSTS[Math.max(0, Math.min(GameData.LAND_COSTS.length - 1, this.index - 4))];
             const can = GameState.S.gold >= cost ? 1 : 0;
-            if (can !== this.lastAfford) {
+            if (can !== this.lastAfford || cost !== this.lastCost) {
                 this.lastAfford = can;
+                this.lastCost = cost;
                 this.lockCostLbl.string = this.mode === 'chengnan' ? GameData.fmtNum(cost) : `${GameData.fmtNum(cost)}金`;
                 this.lockCostLbl.color = hexColor(can ? UITheme.COL_WOOD_DARK : UITheme.COL_BAD);
             }
@@ -215,8 +218,6 @@ export class PlotCard {
         if (this.readyBadge.active) {
             this.pulsePhase += dt * 4.2;
             this.cropSprite.node.setPosition(0, 6 + Math.sin(this.pulsePhase) * 2.8, 0);
-        } else {
-            this.cropSprite.node.setPosition(0, this.mode === 'chengnan' ? 4 : 6, 0);
         }
     }
 
@@ -251,6 +252,7 @@ export class PlotCard {
         drawBox(this.borderNode, uiT.width, uiT.height, '#00000000', borderCol, 8, p.ready ? 3 : 2);
 
         if (p.crop !== '') {
+            this.cropSprite.node.setPosition(0, this.mode === 'chengnan' ? 4 : 6, 0);
             const cdef = GameData.getCrop(p.crop);
             if (this.mode === 'chengnan' && cdef) {
                 this.cropSprite.color = hexColor(cdef.col);

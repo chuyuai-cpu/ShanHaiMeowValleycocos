@@ -1,3 +1,5 @@
+import { Game, game, Input, input } from 'cc';
+
 type WaveType = OscillatorType | 'noise';
 
 const COZY_BGM_NOTES = [261.63, 329.63, 392.0, 440.0, 523.25, 392.0, 329.63, 293.66, 392.0, 440.0, 587.33, 523.25];
@@ -10,16 +12,44 @@ class AudioManagerImpl {
     private noiseBuffer: AudioBuffer | null = null;
     private bgmTimer: ReturnType<typeof setInterval> | null = null;
     private bgmStep = 0;
+    private lifecycleBound = false;
+
+    private bindLifecycle(): void {
+        if (this.lifecycleBound) return;
+        this.lifecycleBound = true;
+        const wake = () => {
+            if (!this.enabled) return;
+            const c = this.ensureCtx();
+            if (c && c.state === 'suspended') {
+                c.resume().catch(() => {});
+            }
+        };
+        input.on(Input.EventType.TOUCH_START, wake, this);
+        game.on(Game.EVENT_SHOW, wake, this);
+        game.on(Game.EVENT_HIDE, () => {
+            this.stopBgmLoop();
+            this.ctx?.suspend().catch(() => {});
+        }, this);
+    }
 
     private ensureCtx(): AudioContext | null {
         if (!this.enabled) return null;
-        if (typeof window === 'undefined') return null;
+        this.bindLifecycle();
         if (!this.ctx) {
-            const Ctor = (window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }).AudioContext
-                || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-            if (!Ctor) return null;
+            const g = globalThis as unknown as {
+                AudioContext?: typeof AudioContext;
+                webkitAudioContext?: typeof AudioContext;
+                wx?: { createWebAudioContext?: () => AudioContext };
+            };
+            const Ctor = (typeof window !== 'undefined' && (g.AudioContext || g.webkitAudioContext)) || null;
             try {
-                this.ctx = new Ctor();
+                if (Ctor) {
+                    this.ctx = new Ctor();
+                } else if (g.wx && typeof g.wx.createWebAudioContext === 'function') {
+                    this.ctx = g.wx.createWebAudioContext();
+                } else {
+                    return null;
+                }
                 this.masterFilter = this.ctx.createBiquadFilter();
                 this.masterFilter.type = 'lowpass';
                 this.masterFilter.frequency.value = 2600;
@@ -38,6 +68,17 @@ class AudioManagerImpl {
         return this.ctx;
     }
 
+    destroy(): void {
+        this.stopBgmLoop();
+        input.off(Input.EventType.TOUCH_START);
+        if (this.ctx) {
+            this.ctx.close().catch(() => {});
+            this.ctx = null;
+        }
+        this.masterFilter = null;
+        this.lifecycleBound = false;
+    }
+
     setEnabled(v: boolean): void {
         this.enabled = v;
         if (!v) {
@@ -52,8 +93,8 @@ class AudioManagerImpl {
         if (!v) {
             this.stopBgmLoop();
         } else if (this.enabled) {
-            this.ensureCtx();
-            this.startBgmLoop();
+            const ctx = this.ensureCtx();
+            if (ctx) this.startBgmLoop();
         }
     }
 
