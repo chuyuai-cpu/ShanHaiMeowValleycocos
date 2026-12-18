@@ -33,8 +33,10 @@ class AudioManagerImpl {
 
     private stopOtherBgm(activeKey: string): void {
         Object.entries(this.bgmSources).forEach(([k, s]) => {
-            if (k !== activeKey && s && s.isValid && s.playing) {
-                s.stop();
+            if (k !== activeKey && s && s.isValid) {
+                s.volume = 0;
+                try { s.stop(); } catch {}
+                try { s.currentTime = 0; } catch {}
             }
         });
     }
