@@ -17,12 +17,11 @@ class AudioManagerImpl {
     private bgmClips: Record<string, AudioClip> = {};
     private bgmLoadingMap: Record<string, boolean> = {};
     private bgmLoadFailedMap: Record<string, boolean> = {};
-    private currentBgmKey: 'loading' | 'pastoral' | 'town' = 'loading';
+    private currentBgmKey: 'loading' | 'pastoral' = 'loading';
     private lifecycleBound = false;
 
-    private bgmResourcePath(key: 'loading' | 'pastoral' | 'town'): string {
-        if (key === 'loading') return 'audio/bgm_loading';
-        return key === 'town' ? 'audio/bgm_town' : 'audio/bgm_pastoral';
+    private bgmResourcePath(key: 'loading' | 'pastoral'): string {
+        return key === 'loading' ? 'audio/bgm_loading' : 'audio/bgm_pastoral';
     }
 
     private pauseAllBgm(): void {
@@ -49,8 +48,8 @@ class AudioManagerImpl {
         }
     }
 
-    setRegion(region: string): void {
-        const nextKey: 'pastoral' | 'town' = region === 'town' ? 'town' : 'pastoral';
+    setRegion(_region: string): void {
+        const nextKey: 'pastoral' = 'pastoral';
         if (nextKey === this.currentBgmKey) {
             if (this.enabled && this.bgmEnabled) this.startBgm();
             return;
