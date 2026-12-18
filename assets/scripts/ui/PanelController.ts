@@ -306,7 +306,7 @@ export class PanelController {
     private makeIconSlot(parent: Node, x: number, y: number, size: number, iconRes: string): Node {
         const slot = makeNode('IconSlot', size, size, parent);
         slot.setPosition(x, y, 0);
-        drawBox(slot, size, size, '#F7EEDB', '#CBB088', Math.round(size / 2), 1.6);
+        drawBox(slot, size, size, '#00000000', '#CBB088', Math.round(size / 2), 1.5);
         const ic = makeNode('Ic', Math.round(size * 0.72), Math.round(size * 0.72), slot);
         loadSprite(ic.addComponent(Sprite), iconRes, false);
         return slot;
