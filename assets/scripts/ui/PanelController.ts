@@ -535,10 +535,13 @@ export class PanelController {
         const cw = 632;
         const owned = GameState.beastsOwned();
         this.addSectionHeader('山海灵兽', `兽栏 ${owned}/${GameState.S.penSlots}`);
-        if (GameState.S.penSlots < 5) {
+        const maxPen = 2 + GameData.PEN_COSTS.length;
+        if (GameState.S.penSlots < maxPen) {
             const pCost = GameData.PEN_COSTS[GameState.S.penSlots - 2];
-            const row = makeNode('PenRow', cw, 46, this.scrollContent);
-            this.makeTownBtn(row, cw, 42, `扩建兽栏至 ${GameState.S.penSlots + 1} 格 (${pCost}金)`, 'water', 14, () => GameState.buyPen());
+            if (typeof pCost === 'number') {
+                const row = makeNode('PenRow', cw, 46, this.scrollContent);
+                this.makeTownBtn(row, cw, 42, `扩建兽栏至 ${GameState.S.penSlots + 1} 格 (${pCost}金)`, 'water', 14, () => GameState.buyPen());
+            }
         }
 
         for (const bdef of GameData.BEASTS) {

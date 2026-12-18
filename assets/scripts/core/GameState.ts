@@ -472,7 +472,7 @@ class GameStateImpl {
         base.dayT = Math.max(0, Math.min(GameData.DAY_LEN, GameStateImpl._safeFloat(d.dayT, base.dayT)));
         const wv = String(d.weather || 'sunny');
         base.weather = GameData.WEATHER_DEFS[wv] ? wv : 'sunny';
-        base.penSlots = Math.max(2, Math.min(5, GameStateImpl._safeInt(d.penSlots, base.penSlots)));
+        base.penSlots = Math.max(2, Math.min(2 + GameData.PEN_COSTS.length, GameStateImpl._safeInt(d.penSlots, base.penSlots)));
         base.qi = Math.max(0, Math.min(GameData.QUESTS.length, GameStateImpl._safeInt(d.qi, base.qi)));
         base.won = GameStateImpl._safeBool(d.won, base.won);
         base.seenWelcome = GameStateImpl._safeBool(d.seenWelcome, base.seenWelcome);
@@ -2371,7 +2371,8 @@ class GameStateImpl {
 
     buyPen(): void {
         const slots = this.S.penSlots;
-        if (slots >= 5) {
+        const maxPen = 2 + GameData.PEN_COSTS.length;
+        if (slots >= maxPen) {
             this.emit('toast_requested', '兽栏已是最大规模', 'info');
             return;
         }
