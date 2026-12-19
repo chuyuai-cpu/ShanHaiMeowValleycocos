@@ -523,10 +523,13 @@ export class GameData {
     }
 
     private static readonly GHIBLI_CROP_KEYS = new Set<string>([
-        'zhuyu', 'xuncao', 'shatang',
+        'zhuyu', 'xuncao', 'shatang', 'xuncao2', 'migu', 'danmu',
         'qingping', 'hanling', 'cangminglian', 'yaochilian',
     ]);
-    private static readonly GHIBLI_BEAST_KEYS = new Set<string>(['fuzhu', 'wenyao', 'yingyu']);
+    private static readonly GHIBLI_BEAST_KEYS = new Set<string>([
+        'feifei', 'dangkang', 'ershu', 'bifang', 'jiuwei',
+        'fuzhu', 'wenyao', 'yingyu',
+    ]);
     private static readonly GHIBLI_ITEM_KEYS = new Set<string>(['qingquanlu', 'feiyulin', 'jiaozhu']);
 
     static cropIconRes(cropId: string, stage: 0 | 1 | 2): string {

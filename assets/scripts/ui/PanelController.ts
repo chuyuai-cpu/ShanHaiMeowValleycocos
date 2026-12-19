@@ -441,10 +441,10 @@ export class PanelController {
             sLbl.node.setPosition(-48, -14, 0);
 
             if (unlk) {
-                const b1 = this.makeTownBtn(card, 114, 36, `${c.seed}金×1`, 'gold', 15, () => GameState.buySeed(c.id, 1));
-                b1.node.setPosition(234, 18, 0);
-                const b5 = this.makeTownBtn(card, 114, 36, '×5 批量', 'water', 15, () => GameState.buySeed(c.id, 5));
-                b5.node.setPosition(234, -20, 0);
+                const b1 = this.makeTownBtn(card, 98, 36, `${c.seed}金×1`, 'gold', 14, () => GameState.buySeed(c.id, 1));
+                b1.node.setPosition(166, 0, 0);
+                const b5 = this.makeTownBtn(card, 74, 36, '×5', 'water', 15, () => GameState.buySeed(c.id, 5));
+                b5.node.setPosition(258, 0, 0);
             }
         }
 

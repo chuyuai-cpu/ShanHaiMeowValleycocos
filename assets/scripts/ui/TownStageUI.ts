@@ -460,8 +460,31 @@ export class TownStageUI {
                 });
                 goBtn.setPosition(innerW / 2 - 60, 0, 0);
             } else {
+                const shopIconMap: Record<string, string> = {
+                    qiongjiangfang: UIArt.SHOP_QIONGJIANG,
+                    lingshouchaliao: UIArt.SHOP_LINGSHOU,
+                    qizhenpu: UIArt.SHOP_QIZHEN,
+                    bibo_niang: UIArt.SHOP_BIBO,
+                    jiaoren_ge: UIArt.SHOP_JIAOREN,
+                    longgong_hang: UIArt.SHOP_LONGGONG,
+                };
+                const iconRes = shopIconMap[sh.id];
+                const iconSz = 56;
+                const hasIcon = !!iconRes;
+                const leftPad = hasIcon ? iconSz + 26 : 18;
                 const topY = cardH / 2 - 24;
                 const npc = GameData.getTownNpc(sh.npc);
+
+                const descW = innerW - leftPad - 18;
+                const descBoxH = r.descBoxH || 26;
+                const dY = topY - 22 - descBoxH / 2;
+
+                if (hasIcon) {
+                    const icon = makeNode('ShopIcon', iconSz, iconSz, card);
+                    icon.setPosition(-innerW / 2 + iconSz / 2 + 12, (topY + dY) / 2, 0);
+                    const isp = applyPanelSprite(icon, iconRes, false);
+                    isp.trim = false;
+                }
 
                 const titleW = Math.max(82, sh.n.length * 20 + 8);
                 const tLbl = makeLabel(card, sh.n, 18, UITheme.COL_WOOD_DARK, titleW, 28, HorizontalTextAlignment.LEFT);
@@ -469,7 +492,7 @@ export class TownStageUI {
                 const tUI = tLbl.getComponent(UITransform)!;
                 tUI.setAnchorPoint(0, 0.5);
                 tUI.setContentSize(titleW, 28);
-                const titleLeftX = -innerW / 2 + 18;
+                const titleLeftX = -innerW / 2 + leftPad;
                 tLbl.node.setPosition(titleLeftX, topY, 0);
 
                 const tag = makeNode('MulTag', 100, 24, card);
@@ -492,25 +515,22 @@ export class TownStageUI {
                     makeLabel(npcPill, npc.n, 14, '#5E3D22', 104, 24, HorizontalTextAlignment.CENTER).overflow = Label.Overflow.NONE;
                 }
 
-                const descW = innerW - 36;
-                const descBoxH = r.descBoxH || 26;
-                const dY = topY - 22 - descBoxH / 2;
                 const dLbl = makeLabel(card, descText, 16, '#5E3D22', descW, descBoxH, HorizontalTextAlignment.LEFT, true);
                 dLbl.lineHeight = 24;
                 dLbl.overflow = Label.Overflow.CLAMP;
                 dLbl.getComponent(UITransform)!.setContentSize(descW, descBoxH);
-                dLbl.node.setPosition(0, dY, 0);
+                dLbl.node.setPosition(-innerW / 2 + leftPad + descW / 2, dY, 0);
 
                 const bottomTop = dY - descBoxH / 2 - 6;
                 if (!unlk) {
                     const pPill = makeNode('ProgPill', 216, 24, card);
-                    pPill.setPosition(-innerW / 2 + 126, bottomTop - 10, 0);
+                    pPill.setPosition(-innerW / 2 + leftPad + 108, bottomTop - 10, 0);
                     drawBox(pPill, 216, 24, '#E7D8BD', '#C5AE8A', 10, 1.0);
                     makeLabel(pPill, `🔒 ${progText}`, 14, '#6E4C2D', 208, 22, HorizontalTextAlignment.CENTER).overflow = Label.Overflow.NONE;
                 } else if (acceptedItems.length === 0) {
                     const el = makeLabel(card, '仓库暂无本店收购的货物', 15, '#8B6642', descW, 26, HorizontalTextAlignment.LEFT);
                     el.getComponent(UITransform)!.setContentSize(descW, 24);
-                    el.node.setPosition(0, bottomTop - 12, 0);
+                    el.node.setPosition(-innerW / 2 + leftPad + descW / 2, bottomTop - 12, 0);
                 } else {
                     acceptedItems.forEach((itemId, sIdx) => {
                         const sy = bottomTop - 18 - sIdx * 42;
