@@ -357,18 +357,19 @@ export class Main extends Component {
         // 6. FX Layer (Particles, Flying Coins, Speech Bubbles)
         this.fxLayer = new FXLayer(root, visW, visH);
 
-        // 7. Banner & Toast Layer (aligned cleanly in the sky band between TopHUD and rope tabs)
-        this.bannerNode = makeNode('Banner', 636, 72, root);
-        this.bannerNode.setPosition(0, topY - 124, 0);
-        drawBox(this.bannerNode, 636, 72, '#FAF1DFEE', '#6E4728', 16, 2.5, 2);
-        this.bannerTitleLbl = makeLabel(this.bannerNode, '', 21, UITheme.COL_WOOD_DARK, 588, 28, HorizontalTextAlignment.CENTER);
-        this.bannerTitleLbl.node.setPosition(0, 14, 0);
-        this.bannerSubLbl = makeLabel(this.bannerNode, '', 16, '#6E4C2D', 588, 24, HorizontalTextAlignment.CENTER);
-        this.bannerSubLbl.node.setPosition(0, -15, 0);
+        // 7. Banner & Toast Layer (unified v2 hand-drawn wood/parchment art with high-legibility font sizes)
+        this.bannerNode = makeNode('Banner', 660, 104, root);
+        this.bannerNode.setPosition(0, topY - 134, 0);
+        const bannerSp = applyPanelSprite(this.bannerNode, UIArt.DRAWER_CARD_SLOT_V2, true);
+        bannerSp.trim = false;
+        this.bannerTitleLbl = makeLabel(this.bannerNode, '', 28, UITheme.COL_WOOD_DARK, 600, 36, HorizontalTextAlignment.CENTER, false, '#FFF9EB', 1.4);
+        this.bannerTitleLbl.node.setPosition(0, 20, 0);
+        this.bannerSubLbl = makeLabel(this.bannerNode, '', 21, '#6E4C2D', 600, 30, HorizontalTextAlignment.CENTER);
+        this.bannerSubLbl.node.setPosition(0, -18, 0);
         this.bannerNode.active = false;
 
-        this.toastLayer = makeNode('ToastLayer', 580, 220, root);
-        this.toastLayer.setPosition(0, topY - 220, 0);
+        this.toastLayer = makeNode('ToastLayer', 640, 260, root);
+        this.toastLayer.setPosition(0, topY - 246, 0);
 
         // 8. Modal Layer
         this.modalLayer = makeNode('ModalLayer', visW, visH, root);
@@ -842,20 +843,33 @@ export class Main extends Component {
     }
 
     private showToast(msg: string, kind = 'info'): void {
-        if (this.toastLayer.children.length >= 4) {
+        if (this.toastLayer.children.length >= 3) {
             const oldest = this.toastLayer.children[0];
             oldest.removeFromParent();
             if (oldest.isValid) oldest.destroy();
         }
-        const bgHex = kind === 'ok' ? '#498A45' : (kind === 'warn' ? '#C4772C' : (kind === 'bad' ? '#B84032' : '#5E3B1E'));
-        const tNode = makeNode('Toast', 560, 38, this.toastLayer);
+        // Re-index remaining toasts smoothly upward after evicting oldest
+        this.toastLayer.children.forEach((child, i) => {
+            child.setPosition(0, -i * 70, 0);
+        });
+        const pillMap: Record<string, { res: string; outline: string }> = {
+            ok: { res: UIArt.BTN_PILL_GREEN_V2, outline: '#1F4A1A' },
+            warn: { res: UIArt.BTN_BAR_GOLD_V2, outline: '#6E3C0C' },
+            bad: { res: UIArt.BTN_PILL_RED_V2, outline: '#6B1F16' },
+            info: { res: UIArt.BTN_PILL_WOOD_V2, outline: '#462A15' },
+        };
+        const style = pillMap[kind] || pillMap.info;
+        const tNode = makeNode('Toast', 620, 62, this.toastLayer);
         const idx = this.toastLayer.children.length - 1;
-        tNode.setPosition(0, -idx * 44, 0);
-        drawBox(tNode, 560, 38, bgHex, '#FFF4DC', 14, 1.5);
-        makeLabel(tNode, msg, 16, '#FFFFFF', 530, 32, HorizontalTextAlignment.CENTER);
+        tNode.setPosition(0, -idx * 70, 0);
+        const sp = applyPanelSprite(tNode, style.res, true);
+        sp.trim = false;
+        makeLabel(tNode, msg, 23, '#FFFDF7', 572, 48, HorizontalTextAlignment.CENTER, false, style.outline, 2.0);
         const op = tNode.addComponent(UIOpacity);
         op.opacity = 255;
-        tween(op).delay(2.0).to(0.45, { opacity: 0 }).call(() => { if (tNode.isValid) tNode.destroy(); }).start();
+        tNode.setScale(new Vec3(0.92, 0.92, 1));
+        tween(tNode).to(0.12, { scale: new Vec3(1, 1, 1) }, { easing: 'backOut' }).start();
+        tween(op).delay(2.2).to(0.45, { opacity: 0 }).call(() => { if (tNode.isValid) tNode.destroy(); }).start();
     }
 
     private showBanner(title: string, sub: string): void {
@@ -866,17 +880,19 @@ export class Main extends Component {
         this.bannerTitleLbl.string = title;
         this.bannerSubLbl.string = sub;
         this.bannerNode.active = true;
+        this.bannerNode.setScale(new Vec3(0.94, 0.94, 1));
+        tween(this.bannerNode).to(0.14, { scale: new Vec3(1, 1, 1) }, { easing: 'backOut' }).start();
         this.bannerTimer = 4.0;
     }
 
     private showFloater(hint: string, text: string, kind: string): void {
         const pos = this.resolveWorldPos(hint);
-        const fn = makeNode('Floater', 200, 32, this.node);
+        const fn = makeNode('Floater', 240, 38, this.node);
         fn.setWorldPosition(pos);
         const col = kind === 'crit' ? '#D97706' : (kind === 'water' ? '#0284C7' : '#2E7D32');
-        makeLabel(fn, text, 16, col, 200, 28, HorizontalTextAlignment.CENTER, false, '#FFFDF7', 1.5);
+        makeLabel(fn, text, 22, col, 240, 34, HorizontalTextAlignment.CENTER, false, '#FFFDF7', 2.0);
         const op = fn.addComponent(UIOpacity);
-        tween(fn).by(0.85, { position: new Vec3(0, 46, 0) }).start();
+        tween(fn).by(0.85, { position: new Vec3(0, 48, 0) }).start();
         tween(op).delay(0.35).to(0.5, { opacity: 0 }).call(() => { if (fn.isValid) fn.destroy(); }).start();
     }
 
