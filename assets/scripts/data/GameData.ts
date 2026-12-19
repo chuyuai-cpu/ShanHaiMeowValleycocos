@@ -522,7 +522,12 @@ export class GameData {
         return `${m}分${s % 60}秒`;
     }
 
-    private static readonly GHIBLI_CROP_KEYS = new Set<string>(['zhuyu', 'xuncao', 'shatang']);
+    private static readonly GHIBLI_CROP_KEYS = new Set<string>([
+        'zhuyu', 'xuncao', 'shatang',
+        'qingping', 'hanling', 'cangminglian', 'yaochilian',
+    ]);
+    private static readonly GHIBLI_BEAST_KEYS = new Set<string>(['fuzhu', 'wenyao', 'yingyu']);
+    private static readonly GHIBLI_ITEM_KEYS = new Set<string>(['qingquanlu', 'feiyulin', 'jiaozhu']);
 
     static cropIconRes(cropId: string, stage: 0 | 1 | 2): string {
         if (stage === 0) return 'textures/ghibli/crop_sprout';
@@ -533,6 +538,7 @@ export class GameData {
     }
 
     static beastIconRes(beastId: string): string {
+        if (GameData.GHIBLI_BEAST_KEYS.has(beastId)) return `textures/ghibli/beast_${beastId}`;
         const key = `beast_${beastId}`;
         if (GameData.EXISTING_SVG_KEYS.has(key)) return `textures/svg/${key}`;
         return 'textures/svg/beast_feifei';
@@ -542,6 +548,7 @@ export class GameData {
         if (GameData.getCrop(id)) {
             return GameData.cropIconRes(id, 2);
         }
+        if (GameData.GHIBLI_ITEM_KEYS.has(id)) return `textures/ghibli/item_${id}`;
         const key = `item_${id}`;
         if (GameData.EXISTING_SVG_KEYS.has(key)) return `textures/svg/${key}`;
         return 'textures/svg/item_wangyourong';
