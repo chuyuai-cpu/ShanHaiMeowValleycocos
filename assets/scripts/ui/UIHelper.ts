@@ -157,6 +157,7 @@ export const UIArt = {
     STORY_BTN_CHOICE_V2: 'textures/ui_story/story_btn_choice_v2',
     STORY_BTN_NEXT_V2: 'textures/ui_story/story_btn_next_v2',
     STORY_RIBBON_LOC_V2: 'textures/ui_story/story_ribbon_loc_v2',
+    SPLASH_SHANHAI: 'textures/ui_ghibli/splash_shanhai',
 };
 
 export type BtnStyle = 'prime' | 'leaf' | 'water' | 'ghost' | 'danger';
@@ -167,25 +168,35 @@ let globalRoundedFont: TTFFont | null = null;
 let globalRoundedFontLoading = false;
 const pendingFontLabels: Label[] = [];
 
-export function loadGlobalRoundedFont(): void {
-    if (globalRoundedFont || globalRoundedFontLoading) return;
+const pendingFontCallbacks: Array<() => void> = [];
+
+export function loadGlobalRoundedFont(onDone?: () => void): void {
+    if (globalRoundedFont && globalRoundedFont.isValid) {
+        onDone?.();
+        return;
+    }
+    if (onDone) pendingFontCallbacks.push(onDone);
+    if (globalRoundedFontLoading) return;
     globalRoundedFontLoading = true;
     resources.load('fonts/SweiRoundedCN-Bold', TTFFont, (err, font) => {
         globalRoundedFontLoading = false;
-        if (err || !font) return;
-        globalRoundedFont = font;
-        for (const lbl of pendingFontLabels) {
-            if (lbl && lbl.isValid) {
-                const ui = lbl.getComponent(UITransform);
-                const prevSz = ui ? ui.contentSize.clone() : null;
-                lbl.useSystemFont = false;
-                lbl.font = font;
-                if (ui && prevSz && prevSz.width > 0 && prevSz.height > 0) {
-                    ui.setContentSize(prevSz.width, prevSz.height);
+        if (!err && font) {
+            globalRoundedFont = font;
+            for (const lbl of pendingFontLabels) {
+                if (lbl && lbl.isValid) {
+                    const ui = lbl.getComponent(UITransform);
+                    const prevSz = ui ? ui.contentSize.clone() : null;
+                    lbl.useSystemFont = false;
+                    lbl.font = font;
+                    if (ui && prevSz && prevSz.width > 0 && prevSz.height > 0) {
+                        ui.setContentSize(prevSz.width, prevSz.height);
+                    }
                 }
             }
+            pendingFontLabels.length = 0;
         }
-        pendingFontLabels.length = 0;
+        const cbs = pendingFontCallbacks.splice(0, pendingFontCallbacks.length);
+        for (const cb of cbs) cb();
     });
 }
 
@@ -208,14 +219,35 @@ export function hexColor(hex: string, alpha = 255): Color {
     return new Color(r, g, b, a);
 }
 
-export function preloadUIArt(): void {
-    loadGlobalRoundedFont();
+export function preloadUIArt(
+    onProgress?: (loaded: number, total: number) => void,
+    onComplete?: () => void
+): void {
     const paths = Object.values(UIArt);
+    const total = paths.length + 1;
+    let loaded = 0;
+    let completed = false;
+
+    const markOne = () => {
+        loaded++;
+        onProgress?.(loaded, total);
+        if (!completed && loaded >= total) {
+            completed = true;
+            onComplete?.();
+        }
+    };
+
+    loadGlobalRoundedFont(markOne);
     for (const p of paths) {
         const fullPath = `${p}/spriteFrame`;
-        if (spriteCache.has(fullPath)) continue;
+        const cached = spriteCache.get(fullPath);
+        if (cached && cached.isValid) {
+            markOne();
+            continue;
+        }
         resources.load(fullPath, SpriteFrame, (err, sf) => {
             if (!err && sf) spriteCache.set(fullPath, sf);
+            markOne();
         });
     }
 }

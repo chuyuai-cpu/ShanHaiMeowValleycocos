@@ -115,7 +115,6 @@ export class Main extends Component {
 
     onLoad(): void {
         this.node.layer = Layers.Enum.UI_2D;
-        preloadUIArt();
         AdaptManager.refresh();
         WeChatAdapter.init();
         this.buildUI();
@@ -1077,31 +1076,64 @@ export class Main extends Component {
         const m = AdaptManager.metrics;
         const ov = makeNode('LoadingOverlay', m.visibleW, m.visibleH, this.node);
         addBlocker(ov);
-        drawBox(ov, m.visibleW, m.visibleH, '#3E2715EE', '#00000000', 0, 0);
+        // Sky-blue fallback matching first-screen.js bgColor so there is zero flash before the cover sprite decodes
+        drawBox(ov, m.visibleW, m.visibleH, '#3884C7', '#00000000', 0, 0);
         const op = ov.addComponent(UIOpacity);
         op.opacity = 255;
         this.loadingOverlay = ov;
         this.isLoadingOverlayActive = true;
         AudioManager.playLoadingBgm();
 
-        const card = makeNode('LoadCard', 460, 210, ov);
-        drawBox(card, 460, 210, '#FAF1DF', '#6E4728', 22, 3, 2);
-        makeLabel(card, '山海灵田', 30, UITheme.COL_WOOD_DARK, 400, 44, HorizontalTextAlignment.CENTER).node.setPosition(0, 50, 0);
-        const statusLbl = makeLabel(card, '加载中...', 18, '#6E4C2D', 380, 28, HorizontalTextAlignment.CENTER);
-        statusLbl.node.setPosition(0, 0, 0);
-        const bar = makeProgressBar(card, 320, 16, '#E8B348', '#DFCFB4');
-        bar.root.setPosition(0, -40, 0);
-        bar.setProgress(0.15);
-        makeLabel(card, '轻点屏幕跳过', 15, '#9B7B58', 240, 24, HorizontalTextAlignment.CENTER).node.setPosition(0, -76, 0);
+        // Full-bleed aspect-fill cover matching first-screen.js
+        const coverScale = Math.max(m.visibleW / 720, m.visibleH / 1280);
+        const bgW = Math.ceil(720 * coverScale);
+        const bgH = Math.ceil(1280 * coverScale);
+        const splashNode = makeNode('SplashBg', bgW, bgH, ov);
+        const splashSp = applyPanelSprite(splashNode, UIArt.SPLASH_SHANHAI, false);
+        splashSp.trim = false;
 
+        // Progress bar aligned with first-screen.js (NDC heightOffset = -0.8, widthRatio = 0.5)
+        const barW = Math.round(m.visibleW * 0.5);
+        const barH = 12;
+        const barY = Math.round(-m.visibleH * 0.4);
+
+        const statusLbl = makeLabel(
+            ov,
+            '正在加载山海画卷... 0%',
+            16,
+            '#FFFDF5',
+            Math.max(360, barW + 80),
+            26,
+            HorizontalTextAlignment.CENTER,
+            false,
+            '#1E3A24',
+            1.8
+        );
+        statusLbl.node.setPosition(0, barY + 24, 0);
+
+        const bar = makeProgressBar(ov, barW, barH, '#F2C65C', '#19341C8C');
+        bar.root.setPosition(0, barY, 0);
+        bar.setProgress(0.05);
+
+        let targetProg = 0.05;
+        let shownProg = 0.05;
+        let assetsReady = false;
+        let minTimePassed = false;
         let dismissed = false;
+
+        const progTicker = { t: 0 };
         const finish = () => {
             if (dismissed) return;
             dismissed = true;
+            Tween.stopAllByTarget(progTicker);
+            bar.setProgress(1);
+            statusLbl.string = '加载完成，即将进入山谷';
+            this.refreshAll();
             this.isLoadingOverlayActive = false;
             AudioManager.setRegion(GameState.S.active_region);
             tween(op)
-                .to(0.32, { opacity: 0 })
+                .delay(0.18)
+                .to(0.36, { opacity: 0 })
                 .call(() => {
                     if (ov.isValid) ov.destroy();
                     if (this.loadingOverlay === ov) this.loadingOverlay = null;
@@ -1114,23 +1146,57 @@ export class Main extends Component {
                 .start();
         };
 
-        const progObj = { p: 0.15 };
-        tween(progObj)
-            .to(1.5, { p: 1 }, {
-                onUpdate: () => {
-                    bar.setProgress(progObj.p);
-                    const dots = '.'.repeat(1 + (Math.floor(progObj.p * 8) % 3));
-                    statusLbl.string = `加载中${dots}`;
-                },
-            })
-            .delay(0.2)
-            .call(finish)
+        const tryFinish = () => {
+            if (assetsReady && minTimePassed && shownProg >= 0.99) {
+                finish();
+            }
+        };
+
+        // Smoothly interpolate displayed progress toward actual resource loading ratio
+        tween(progTicker)
+            .repeatForever(
+                tween(progTicker)
+                    .to(0.05, { t: 1 }, {
+                        onUpdate: () => {
+                            const step = assetsReady ? 0.14 : 0.08;
+                            shownProg = Math.min(targetProg, shownProg + Math.max(0.008, (targetProg - shownProg) * step));
+                            if (assetsReady && targetProg >= 1 && shownProg > 0.96) shownProg = 1;
+                            bar.setProgress(shownProg);
+                            const pct = Math.min(100, Math.round(shownProg * 100));
+                            statusLbl.string = assetsReady && pct >= 100
+                                ? '加载完成，即将进入山谷'
+                                : `正在加载山海画卷... ${pct}%`;
+                            tryFinish();
+                        },
+                    })
+            )
             .start();
 
-        ov.on(Node.EventType.TOUCH_END, () => {
-            AudioManager.playClick();
-            finish();
-        });
+        // Minimum smooth display time (0.5s) + safety fallback timeout (15s)
+        this.scheduleOnce(() => {
+            minTimePassed = true;
+            tryFinish();
+        }, 0.5);
+        this.scheduleOnce(() => {
+            if (!dismissed) {
+                assetsReady = true;
+                targetProg = 1;
+                minTimePassed = true;
+                finish();
+            }
+        }, 15);
+
+        preloadUIArt(
+            (loaded, total) => {
+                const ratio = total > 0 ? loaded / total : 1;
+                targetProg = Math.max(targetProg, 0.05 + ratio * 0.95);
+            },
+            () => {
+                assetsReady = true;
+                targetProg = 1;
+                tryFinish();
+            }
+        );
     }
 
     private showReclaimBlockModal(bi: number): void {
