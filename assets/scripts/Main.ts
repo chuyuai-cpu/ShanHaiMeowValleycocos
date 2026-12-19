@@ -6,6 +6,7 @@ import {
     EditBox,
     EventKeyboard,
     HorizontalTextAlignment,
+    ImageAsset,
     Input,
     input,
     KeyCode,
@@ -15,6 +16,8 @@ import {
     Node,
     ScrollView,
     Sprite,
+    SpriteFrame,
+    Texture2D,
     Tween,
     tween,
     UIOpacity,
@@ -1076,8 +1079,7 @@ export class Main extends Component {
         const m = AdaptManager.metrics;
         const ov = makeNode('LoadingOverlay', m.visibleW, m.visibleH, this.node);
         addBlocker(ov);
-        // Sky-blue fallback matching first-screen.js bgColor so there is zero flash before the cover sprite decodes
-        drawBox(ov, m.visibleW, m.visibleH, '#3884C7', '#00000000', 0, 0);
+        // No opaque solid-color backdrop: keep LoadingOverlay completely transparent behind splash_shanhai.jpg
         const op = ov.addComponent(UIOpacity);
         op.opacity = 255;
         this.loadingOverlay = ov;
@@ -1089,8 +1091,47 @@ export class Main extends Component {
         const bgW = Math.ceil(720 * coverScale);
         const bgH = Math.ceil(1280 * coverScale);
         const splashNode = makeNode('SplashBg', bgW, bgH, ov);
-        const splashSp = applyPanelSprite(splashNode, UIArt.SPLASH_SHANHAI, false);
+        const splashSp = splashNode.addComponent(Sprite);
+        splashSp.sizeMode = Sprite.SizeMode.CUSTOM;
+        splashSp.type = Sprite.Type.SIMPLE;
         splashSp.trim = false;
+
+        let splashLoaded = false;
+        const loadSplashFromResourcesFallback = () => {
+            if (splashLoaded) return;
+            splashLoaded = true;
+            if (splashSp && splashSp.isValid) {
+                loadSprite(splashSp, UIArt.SPLASH_SHANHAI, false);
+            }
+        };
+
+        // Load splash_shanhai.jpg directly from main package root on WeChat/Kuaishou (already cached by first-screen.js, zero subpackage wait!)
+        const g = globalThis as any;
+        const miniApi = g.wx || g.ks;
+        if (miniApi && typeof miniApi.createImage === 'function') {
+            try {
+                const img = miniApi.createImage();
+                img.onload = () => {
+                    if (splashLoaded || !splashSp || !splashSp.isValid) return;
+                    splashLoaded = true;
+                    const imgAsset = new ImageAsset(img);
+                    const tex = new Texture2D();
+                    tex.image = imgAsset;
+                    const sf = new SpriteFrame();
+                    sf.texture = tex;
+                    splashSp.spriteFrame = sf;
+                    splashSp.sizeMode = Sprite.SizeMode.CUSTOM;
+                    splashSp.type = Sprite.Type.SIMPLE;
+                    splashSp.trim = false;
+                };
+                img.onerror = () => loadSplashFromResourcesFallback();
+                img.src = 'splash_shanhai.jpg';
+            } catch (_e) {
+                loadSplashFromResourcesFallback();
+            }
+        } else {
+            loadSplashFromResourcesFallback();
+        }
 
         // Progress bar aligned with first-screen.js (NDC heightOffset = -0.8, widthRatio = 0.5)
         const barW = Math.round(m.visibleW * 0.5);
