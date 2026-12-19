@@ -889,9 +889,12 @@ export class Main extends Component {
         if (oldSp) oldSp.spriteFrame = null;
         this.modalCard.getComponent(UITransform)!.setContentSize(w, h);
 
-        // 1. Inner torn-edge parchment sheet with botanical corners
-        const parch = makeNode('ModalParchment', w - 50, h - 86, this.modalCard);
-        parch.setPosition(0, -18, 0);
+        // 1. Inner torn-edge parchment sheet sized proportionally so edges tuck strictly inside the wood frame beams
+        const parchW = Math.round(w * 0.928);
+        const parchH = Math.round(h * 0.874);
+        const parchY = Math.round(-h * 0.019);
+        const parch = makeNode('ModalParchment', parchW, parchH, this.modalCard);
+        parch.setPosition(0, parchY, 0);
         const parchSp = applyPanelSprite(parch, UIArt.DRAWER_PARCHMENT_BG_V2, false);
         parchSp.trim = false;
 
@@ -994,7 +997,7 @@ export class Main extends Component {
 
         const ebBg = makeNode('EditBg', 410, 52, card);
         ebBg.setPosition(0, 18, 0);
-        applyPanelSprite(ebBg, UIArt.DRAWER_CARD_SLOT_V2, true).trim = false;
+        drawBox(ebBg, 410, 52, '#FFFDF7', '#B89468', 12, 2.0, 1);
         const eb = ebBg.addComponent(EditBox);
         // Remove Cocos EditBox's auto-created default white "label" nodes before binding custom styled labels
         ebBg.getChildByName('TEXT_LABEL')?.destroy();
