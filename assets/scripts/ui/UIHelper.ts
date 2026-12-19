@@ -48,6 +48,7 @@ export const UITheme = {
 };
 
 export const UIArt = {
+    SPLASH_SHANHAI: 'textures/ui_ghibli/splash_shanhai',
     PANEL_WOOD: 'textures/ui_ghibli/panel_wood_parchment',
     CARD_PARCHMENT: 'textures/ui_ghibli/card_parchment',
     CARD_LOCKED: 'textures/ui_ghibli/card_parchment_locked',
@@ -157,7 +158,6 @@ export const UIArt = {
     STORY_BTN_CHOICE_V2: 'textures/ui_story/story_btn_choice_v2',
     STORY_BTN_NEXT_V2: 'textures/ui_story/story_btn_next_v2',
     STORY_RIBBON_LOC_V2: 'textures/ui_story/story_ribbon_loc_v2',
-    SPLASH_SHANHAI: 'textures/ui_ghibli/splash_shanhai',
 };
 
 export type BtnStyle = 'prime' | 'leaf' | 'water' | 'ghost' | 'danger';
