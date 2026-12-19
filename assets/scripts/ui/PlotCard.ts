@@ -74,17 +74,17 @@ export class PlotCard {
             const lockIcon = makeNode('LockIc', 14, 14, this.lockNode);
             lockIcon.setPosition(0, 7, 0);
             loadSprite(lockIcon.addComponent(Sprite), UIArt.ICON_PADLOCK, false);
-            this.lockCostLbl = makeLabel(this.lockNode, '', 11, UITheme.COL_WOOD_DARK, lockW - 6, 18, HorizontalTextAlignment.CENTER);
+            this.lockCostLbl = makeLabel(this.lockNode, '', 13, UITheme.COL_WOOD_DARK, lockW - 4, 20, HorizontalTextAlignment.CENTER);
             this.lockCostLbl.node.setPosition(0, -9, 0);
         } else {
             // Matching 01_main_farm.jpg: charming golden padlock + crisp outlined price directly over wildflower bed
             const lockIcSz = Math.round(36 * pScale);
-            const lockFont = Math.max(11, Math.round(14 * pScale));
+            const lockFont = Math.max(14, Math.round(16 * pScale));
             this.lockNode = makeNode('LockPill', w - 20, h - 16, this.root);
             const lockIcon = makeNode('LockIc', lockIcSz, lockIcSz, this.lockNode);
             lockIcon.setPosition(0, Math.round(10 * pScale), 0);
             loadSprite(lockIcon.addComponent(Sprite), UIArt.ICON_PADLOCK, false);
-            this.lockCostLbl = makeLabel(this.lockNode, '', lockFont, '#FFFDF7', w - 24, 22, HorizontalTextAlignment.CENTER, false, '#3D2410', 2.0);
+            this.lockCostLbl = makeLabel(this.lockNode, '', lockFont, '#FFFDF7', w - 20, 24, HorizontalTextAlignment.CENTER, false, '#3D2410', 2.0);
             this.lockCostLbl.node.setPosition(0, -Math.round(19 * pScale), 0);
         }
 
@@ -96,33 +96,33 @@ export class PlotCard {
         this.waterIcon.setPosition(compact ? (-w / 2 + 14) : (w / 2 - Math.round(38 * pScale)), compact ? (h / 2 - 14) : (h / 2 - Math.round(34 * pScale)), 0);
         loadSprite(this.waterIcon.addComponent(Sprite), 'textures/svg/ui_drop');
 
-        this.fertBadge = makeNode('Fert', 24, 20, this.root);
+        this.fertBadge = makeNode('Fert', 26, 22, this.root);
         this.fertBadge.setPosition(-w / 2 + Math.round(34 * pScale), h / 2 - Math.round(26 * pScale), 0);
-        drawBox(this.fertBadge, 24, 20, '#4C9A52', '#E6F5C9', 7, 1.2);
-        makeLabel(this.fertBadge, '肥', 11, '#FFFDF0', 20, 16, HorizontalTextAlignment.CENTER);
+        drawBox(this.fertBadge, 26, 22, '#4C9A52', '#E6F5C9', 7, 1.2);
+        makeLabel(this.fertBadge, '肥', 13, '#FFFDF0', 22, 18, HorizontalTextAlignment.CENTER);
 
-        this.pestBadge = makeNode('Pest', compact ? 42 : 62, 20, this.root);
+        this.pestBadge = makeNode('Pest', compact ? 46 : 70, 22, this.root);
         this.pestBadge.setPosition(0, 2, 0);
-        drawBox(this.pestBadge, compact ? 42 : 62, 20, '#B84A39', '#FFE0B2', 7, 1.2);
-        this.pestLbl = makeLabel(this.pestBadge, '虫', 11, '#FFFFFF', compact ? 40 : 58, 16, HorizontalTextAlignment.CENTER);
+        drawBox(this.pestBadge, compact ? 46 : 70, 22, '#B84A39', '#FFE0B2', 7, 1.2);
+        this.pestLbl = makeLabel(this.pestBadge, '虫', 13, '#FFFFFF', compact ? 42 : 66, 18, HorizontalTextAlignment.CENTER);
 
         // Matching 01_main_farm.jpg: compact warm-wood timer pill centered on the bottom wooden rim
-        const pillW = compact ? 44 : Math.round(80 * pScale);
-        const pillH = compact ? 16 : Math.round(21 * pScale);
+        const pillW = compact ? 48 : Math.round(88 * pScale);
+        const pillH = compact ? 18 : Math.round(23 * pScale);
         this.timePill = makeNode('TimePill', pillW, pillH, this.root);
         this.timePill.setPosition(compact ? (w / 2 - 26) : 0, compact ? (h / 2 - 12) : (-h / 2 + Math.round(16 * pScale)), 0);
         drawBox(this.timePill, pillW, pillH, '#5C381CE8', '#E5B868', Math.round(pillH / 2), 1.5);
-        this.timeLbl = makeLabel(this.timePill, '', compact ? 10 : Math.max(10, Math.round(12 * pScale)), '#FFFDF5', pillW - 6, pillH, HorizontalTextAlignment.CENTER, false, '#3A2110', 1.2);
+        this.timeLbl = makeLabel(this.timePill, '', compact ? 12 : Math.max(13, Math.round(14 * pScale)), '#FFFDF5', pillW - 4, pillH, HorizontalTextAlignment.CENTER, false, '#3A2110', 1.2);
 
         this.progBar = makeProgressBar(this.root, compact ? (w - 14) : Math.round(72 * pScale), compact ? 5 : 5, compact ? '#56E8DF' : '#EFA43A', '#3D2410');
         this.progBar.root.setPosition(0, compact ? (-h / 2 + 8) : (-h / 2 + Math.round(29 * pScale)), 0);
 
-        const readyW = compact ? 48 : Math.round(84 * pScale);
-        const readyH = compact ? 19 : Math.round(24 * pScale);
+        const readyW = compact ? 52 : Math.round(92 * pScale);
+        const readyH = compact ? 21 : Math.round(26 * pScale);
         this.readyBadge = makeNode('Ready', readyW, readyH, this.root);
         this.readyBadge.setPosition(0, compact ? (-h / 2 + 12) : (-h / 2 + Math.round(16 * pScale)), 0);
         applyPanelSprite(this.readyBadge, UIArt.BTN_GOLD, true);
-        makeLabel(this.readyBadge, compact ? '收!' : '★ 收获', compact ? 10 : Math.max(11, Math.round(13 * pScale)), '#FFFDF7', readyW - 8, readyH - 2, HorizontalTextAlignment.CENTER, false, '#6E3C0C', 1.6);
+        makeLabel(this.readyBadge, compact ? '收!' : '★ 收获', compact ? 12 : Math.max(13, Math.round(15 * pScale)), '#FFFDF7', readyW - 6, readyH - 2, HorizontalTextAlignment.CENTER, false, '#6E3C0C', 1.6);
 
         // Fix Bug #1: Always hide all dynamic status overlays by default on construction
         this.cropSprite.node.active = false;

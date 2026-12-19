@@ -93,7 +93,7 @@ export class StoryDialogUI {
         this.locRibbon.setPosition(cw / 2 - 134, ch / 2 - 126, 0);
         const ribSp = applyPanelSprite(this.locRibbon, UIArt.STORY_RIBBON_LOC_V2, false);
         ribSp.trim = false;
-        this.locLbl = makeLabel(this.locRibbon, '', 14, '#4A2B12', 132, 26, HorizontalTextAlignment.CENTER);
+        this.locLbl = makeLabel(this.locRibbon, '', 16, '#4A2B12', 140, 28, HorizontalTextAlignment.CENTER);
         this.locLbl.getComponent(UITransform)!.setContentSize(132, 26);
         this.locLbl.node.setPosition(0, 3, 0);
 

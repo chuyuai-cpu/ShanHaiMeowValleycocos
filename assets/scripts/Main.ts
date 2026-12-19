@@ -220,7 +220,7 @@ export class Main extends Component {
         weatherPlaque.setPosition(86, 0, 0);
         const wpSp = applyPanelSprite(weatherPlaque, UIArt.TOP_HUD_WEATHER_V2, false);
         wpSp.trim = false;
-        this.dayWeatherLbl = makeLabel(weatherPlaque, '第1天 晴', 12, '#4A2B12', 64, 38, HorizontalTextAlignment.CENTER, true);
+        this.dayWeatherLbl = makeLabel(weatherPlaque, '第1天 晴', 13, '#4A2B12', 68, 40, HorizontalTextAlignment.CENTER, true);
         this.dayWeatherLbl.node.setPosition(22, 0, 0);
 
         // 4 Compact Round Wooden Control Buttons (speed, sfx, bgm, menu)
@@ -483,7 +483,7 @@ export class Main extends Component {
         const hdrPill = makeNode('ChengnanHdr', 490, 34, this.chengnanStage);
         hdrPill.setPosition(64, h / 2 - topPad + 16, 0);
         applyPanelSprite(hdrPill, UIArt.HUD_CAPSULE, true);
-        makeLabel(hdrPill, '城南荒田 · 36 块水田（天然润泽免浇水）', 13, '#FFFDF7', 460, 24, HorizontalTextAlignment.CENTER, false, '#462A15', 1.4);
+        makeLabel(hdrPill, '城南荒田 · 36 块水田（天然润泽免浇水）', 15, '#FFFDF7', 470, 26, HorizontalTextAlignment.CENTER, false, '#462A15', 1.4);
 
         const plotW = 104;
         const gapX = 8;
@@ -648,7 +648,7 @@ export class Main extends Component {
         this.strollerNodes.clear();
         const beasts = GameState.getOwnedBeasts().filter((b) => b.habitat === 'dryland');
         for (const b of beasts) {
-            const card = makeButton(this.strollerRow, 118, 46, `${b.n} 轻戳`, 'ghost', 12, () => GameState.petBeast(b.id));
+            const card = makeButton(this.strollerRow, 126, 46, `${b.n} 轻戳`, 'ghost', 14, () => GameState.petBeast(b.id));
             const ic = makeNode('Ic', 26, 26, card.node);
             ic.setPosition(-38, 0, 0);
             loadSprite(ic.addComponent(Sprite), GameData.beastIconRes(b.id));
@@ -659,7 +659,7 @@ export class Main extends Component {
         const visitors = GameState.getActiveHomeVisitors();
         for (const hid of visitors) {
             const name = hid === 'chen_qianqian' ? '陈芊芊' : '青禾';
-            const card = makeButton(this.strollerRow, 118, 46, `${name} 叙话`, 'leaf', 12, () => {
+            const card = makeButton(this.strollerRow, 126, 46, `${name} 叙话`, 'leaf', 14, () => {
                 AudioManager.playClick();
                 GameState.interactHeroineAtHome(hid);
             });
@@ -672,7 +672,7 @@ export class Main extends Component {
         this.strollerNodes.clear();
         const beasts = GameState.getOwnedBeasts().filter((b) => b.habitat === 'paddy');
         for (const b of beasts) {
-            const card = makeButton(this.chengnanBeastRow, 140, 40, `${b.n} · 轻戳`, 'water', 13, () => GameState.petBeast(b.id));
+            const card = makeButton(this.chengnanBeastRow, 148, 42, `${b.n} · 轻戳`, 'water', 14, () => GameState.petBeast(b.id));
             this.strollerNodes.set(b.id, card.node);
         }
     }
@@ -730,7 +730,7 @@ export class Main extends Component {
             makeLabel(
                 cntBadge,
                 unlk ? `×${cnt}` : `L${c.unlock}`,
-                11,
+                13,
                 '#FFFDF5',
                 34,
                 16,
@@ -740,7 +740,7 @@ export class Main extends Component {
             makeLabel(
                 item,
                 c.n,
-                12,
+                14,
                 isSel ? '#6E3C0C' : UITheme.COL_WOOD_DARK,
                 slotW - 4,
                 20,
@@ -850,7 +850,7 @@ export class Main extends Component {
         const idx = this.toastLayer.children.length - 1;
         tNode.setPosition(0, -idx * 44, 0);
         drawBox(tNode, 560, 38, bgHex, '#FFF4DC', 14, 1.5);
-        makeLabel(tNode, msg, 14, '#FFFFFF', 530, 30, HorizontalTextAlignment.CENTER);
+        makeLabel(tNode, msg, 16, '#FFFFFF', 530, 32, HorizontalTextAlignment.CENTER);
         const op = tNode.addComponent(UIOpacity);
         op.opacity = 255;
         tween(op).delay(2.0).to(0.45, { opacity: 0 }).call(() => { if (tNode.isValid) tNode.destroy(); }).start();
@@ -1006,7 +1006,7 @@ export class Main extends Component {
         eb.placeholder = '请输入兑换码';
         eb.maxLength = 24;
 
-        const msgLbl = makeLabel(card, '', 14, UITheme.COL_PERSIM_DARK, 460, 28, HorizontalTextAlignment.CENTER);
+        const msgLbl = makeLabel(card, '', 16, UITheme.COL_PERSIM_DARK, 460, 30, HorizontalTextAlignment.CENTER);
         msgLbl.node.setPosition(0, -34, 0);
 
         makeButton(card, 168, 46, '立即兑换', 'prime', 15, () => {
@@ -1039,7 +1039,7 @@ export class Main extends Component {
             '• Lv.7 解锁城南荒田（36块水田，水系灵草联动灵谷镇隐藏店铺）\n\n' +
             '【桌面快捷键】\n' +
             '◀ / ▶ 切换地图 · 1~6 选种 · W 浇水 · F 施肥 · H 收获 · M 静音 · Esc 收起';
-        makeLabel(card, guide, 14, UITheme.COL_INK, 510, 250, HorizontalTextAlignment.LEFT, true).node.setPosition(0, -4, 0);
+        makeLabel(card, guide, 16, UITheme.COL_INK, 520, 268, HorizontalTextAlignment.LEFT, true).node.setPosition(0, -2, 0);
         makeButton(card, 190, 46, '我知道了', 'prime', 15, () => this.closeModal()).node.setPosition(0, -172, 0);
     }
 
@@ -1059,15 +1059,15 @@ export class Main extends Component {
             const row = makeNode('GiftRow', 492, 52, sv.content);
             applyPanelSprite(row, UIArt.DRAWER_CARD_SLOT_V2, true).trim = false;
             makeLabel(row, `${GameState.ITEMS[id].n} ×${qty}`, 15, UITheme.COL_INK, 310, 28, HorizontalTextAlignment.LEFT).node.setPosition(-72, 0, 0);
-            makeButton(row, 108, 36, '赠送', 'leaf', 14, () => {
+            makeButton(row, 112, 38, '赠送', 'leaf', 16, () => {
                 this.closeModal();
                 GameState.giftItemToHeroine(heroineId, id);
             }).node.setPosition(176, 0, 0);
         }
         if (!any) {
-            makeLabel(sv.content, '仓库里还没有可赠送的灵草或丹炉成品哦～', 14, UITheme.COL_INKS, 480, 48, HorizontalTextAlignment.CENTER);
+            makeLabel(sv.content, '仓库里还没有可赠送的灵草或丹炉成品哦～', 16, UITheme.COL_INKS, 480, 50, HorizontalTextAlignment.CENTER);
         }
-        makeButton(card, 170, 44, '先不送了', 'ghost', 14, () => this.closeModal()).node.setPosition(0, -186, 0);
+        makeButton(card, 176, 46, '先不送了', 'ghost', 16, () => this.closeModal()).node.setPosition(0, -186, 0);
     }
 
     private showLoadingOverlay(): void {
@@ -1089,7 +1089,7 @@ export class Main extends Component {
         const bar = makeProgressBar(card, 320, 16, '#E8B348', '#DFCFB4');
         bar.root.setPosition(0, -40, 0);
         bar.setProgress(0.15);
-        makeLabel(card, '轻点屏幕跳过', 13, '#9B7B58', 240, 22, HorizontalTextAlignment.CENTER).node.setPosition(0, -76, 0);
+        makeLabel(card, '轻点屏幕跳过', 15, '#9B7B58', 240, 24, HorizontalTextAlignment.CENTER).node.setPosition(0, -76, 0);
 
         let dismissed = false;
         const finish = () => {
@@ -1145,8 +1145,8 @@ export class Main extends Component {
 
         makeLabel(
             card,
-            '共 12 块未开垦荒田待开荒 · 支付费用即可全部开垦',
-            14,
+            '共 12 块未开垦荒田待开垦 · 支付费用即可全部开垦',
+            16,
             '#6E4C2D',
             540,
             26,
@@ -1171,7 +1171,7 @@ export class Main extends Component {
                 const lockIc = makeNode('Lock', 18, 18, cell);
                 lockIc.setPosition(-28, 0, 0);
                 loadSprite(lockIc.addComponent(Sprite), UIArt.BLOCK_LOCK_MINI, false);
-                makeLabel(cell, '未开垦', 12, '#6E4C2D', 58, 20, HorizontalTextAlignment.CENTER).node.setPosition(10, 0, 0);
+                makeLabel(cell, '未开垦', 14, '#6E4C2D', 62, 22, HorizontalTextAlignment.CENTER).node.setPosition(10, 0, 0);
             }
         }
 
