@@ -88,10 +88,10 @@ let progressBarColor = [242 / 255, 198 / 255, 92 / 255, 1];
 let progressBackground = [25 / 255, 52 / 255, 28 / 255, 0.55];
 let afterTick = null;
 let backgroundFilp = 1.0; // set 0 to not flip
-let displayRatio = 1;
+let displayRatio = 0.28;
 let bgColor = [0.22, 0.52, 0.78, 1.0];
 let useCustomBg = true;
-let useLogo = false;
+let useLogo = true;
 let useDefaultLogo = false;
 let logoName = 'logo.png';
 let bgName = 'splash_shanhai.jpg';
@@ -195,12 +195,13 @@ function initProgressVertexBuffer() {
 function updateVertexBuffer() {
     const heightRatio = 1.0 * 0.185 * displayRatio;
     const widthRatio = image.width * (canvas.height * 0.185 / image.height) / canvas.width * displayRatio;
+    const yOffset = -0.90;
     
     const vertices = new Float32Array([
-        widthRatio, -heightRatio, 1.0, 1.0,
-        widthRatio, heightRatio, 1.0, 0.0,
-        -widthRatio, -heightRatio, 0.0, 1.0,
-        -widthRatio, heightRatio, 0.0, 0.0,
+        widthRatio, yOffset - heightRatio, 1.0, 1.0,
+        widthRatio, yOffset + heightRatio, 1.0, 0.0,
+        -widthRatio, yOffset - heightRatio, 0.0, 1.0,
+        -widthRatio, yOffset + heightRatio, 0.0, 0.0,
     ]);
     gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
