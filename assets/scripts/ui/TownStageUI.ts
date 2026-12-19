@@ -421,27 +421,30 @@ export class TownStageUI {
             drawBox(card, innerW, cardH, unlk ? '#FDF7EA' : '#F2E7D2', unlk ? '#D2B892' : '#C4AC88', 12, 1.4);
 
             if (idx === 0) {
-                // Featured shop (百草堂) with shopfront illustration
-                const iconSz = 68;
+                // Featured shop (百草堂) with shopfront illustration — unified iconSz & leftPad across all 7 shops
+                const iconSz = 64;
+                const iconX = -innerW / 2 + iconSz / 2 + 14;
+                const leftPad = 14 + iconSz + 16; // 94px — exact vertical alignment with all other shops
                 const icon = makeNode('ShopIcon', iconSz, iconSz, card);
-                icon.setPosition(-innerW / 2 + iconSz / 2 + 12, 0, 0);
+                icon.setPosition(iconX, 0, 0);
                 const isp = applyPanelSprite(icon, UIArt.SHOP_BAICAO_V2, false);
                 isp.trim = false;
 
-                const tLeft = -innerW / 2 + iconSz + 26;
-                const tLbl = makeLabel(card, `${sh.n}`, 18, UITheme.COL_WOOD_DARK, 84, 26, HorizontalTextAlignment.LEFT);
+                const tLeft = -innerW / 2 + leftPad;
+                const titleW = Math.max(82, sh.n.length * 20 + 8);
+                const tLbl = makeLabel(card, `${sh.n}`, 18, UITheme.COL_WOOD_DARK, titleW, 26, HorizontalTextAlignment.LEFT);
                 tLbl.overflow = Label.Overflow.NONE;
                 const tUI = tLbl.getComponent(UITransform)!;
                 tUI.setAnchorPoint(0, 0.5);
-                tUI.setContentSize(84, 26);
+                tUI.setContentSize(titleW, 26);
                 tLbl.node.setPosition(tLeft, 18, 0);
 
                 const tag = makeNode('MulTag', 100, 24, card);
-                tag.setPosition(tLeft + 128, 18, 0);
+                tag.setPosition(tLeft + titleW + 58, 18, 0);
                 drawBox(tag, 100, 24, '#FBE29D', '#D29B3F', 10, 1.2);
                 makeLabel(tag, `高价 ${sh.priceMul.toFixed(2)}×`, 13, '#6E3C0C', 96, 22, HorizontalTextAlignment.CENTER).overflow = Label.Overflow.NONE;
 
-                const descW = innerW - iconSz - 156;
+                const descW = innerW - leftPad - 130;
                 const dLbl = makeLabel(card, descText, 15, '#5E3D22', descW, 46, HorizontalTextAlignment.LEFT, true);
                 dLbl.overflow = Label.Overflow.CLAMP;
                 dLbl.lineHeight = 22;
@@ -469,9 +472,10 @@ export class TownStageUI {
                     longgong_hang: UIArt.SHOP_LONGGONG,
                 };
                 const iconRes = shopIconMap[sh.id];
-                const iconSz = 56;
+                const iconSz = 64;
+                const iconX = -innerW / 2 + iconSz / 2 + 14;
+                const leftPad = 14 + iconSz + 16; // 94px — exact vertical alignment with 百草堂
                 const hasIcon = !!iconRes;
-                const leftPad = hasIcon ? iconSz + 26 : 18;
                 const topY = cardH / 2 - 24;
                 const npc = GameData.getTownNpc(sh.npc);
 
@@ -481,7 +485,7 @@ export class TownStageUI {
 
                 if (hasIcon) {
                     const icon = makeNode('ShopIcon', iconSz, iconSz, card);
-                    icon.setPosition(-innerW / 2 + iconSz / 2 + 12, (topY + dY) / 2, 0);
+                    icon.setPosition(iconX, (topY + dY) / 2, 0);
                     const isp = applyPanelSprite(icon, iconRes, false);
                     isp.trim = false;
                 }
@@ -536,9 +540,10 @@ export class TownStageUI {
                         const sy = bottomTop - 18 - sIdx * 42;
                         const have = GameState.S.inv[itemId];
                         const p = GameState.townPriceOf(sh.id, itemId);
-                        const il = makeLabel(card, `${GameState.ITEMS[itemId].n} ×${have}  (${p}金/件)`, 16, UITheme.COL_INK, innerW - 226, 28, HorizontalTextAlignment.LEFT);
-                        il.getComponent(UITransform)!.setContentSize(innerW - 226, 26);
-                        il.node.setPosition(-innerW / 2 + 18 + (innerW - 226) / 2, sy, 0);
+                        const ilW = Math.max(180, innerW - leftPad - 204);
+                        const il = makeLabel(card, `${GameState.ITEMS[itemId].n} ×${have}  (${p}金/件)`, 16, UITheme.COL_INK, ilW, 28, HorizontalTextAlignment.LEFT);
+                        il.getComponent(UITransform)!.setContentSize(ilW, 26);
+                        il.node.setPosition(-innerW / 2 + leftPad + ilW / 2, sy, 0);
 
                         this.makeTownBtn(card, 80, 34, '卖1件', 'wood', 14, () => {
                             AudioManager.playClick();
